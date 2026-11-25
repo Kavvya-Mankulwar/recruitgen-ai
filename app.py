@@ -2792,7 +2792,7 @@ def main():
     page, panel = sidebar(pages)
     if st.session_state.get("last_page") != page:
         st.session_state.last_page = page
-        log("Page view", page.split(" ", 1)[1])
+        log("Page view", page)
     pages[page]()
     if panel is not None:
         watch_models(panel)
