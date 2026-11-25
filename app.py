@@ -40,7 +40,7 @@ from core.resume_intelligence import (
 
 st.set_page_config(
     page_title="RecruitGen — AI Recruitment",
-    page_icon="🤖",
+    page_icon="RG",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -167,7 +167,7 @@ class ModelHub:
     def status(self, key):
         if key in self.models:
             return "loaded"
-        return "failed" if key in self.errors else "loading"
+        return "failed"if key in self.errors else "loading"
 
     @property
     def all_loaded(self):
@@ -282,7 +282,7 @@ def bar_chart(values, title="", suffix="%"):
     fig = go.Figure(go.Bar(
         x=[v for _, v in items], y=[k for k, _ in items], orientation="h",
         marker=dict(color=[v for _, v in items], colorscale=[[0, "#3B3F8F"], [1, ui.PRIMARY]]),
-        text=[f"{v:.1f}{suffix}" for _, v in items], textposition="outside",
+        text=[f"{v:.1f}{suffix}"for _, v in items], textposition="outside",
     ))
     fig.update_layout(title=title, xaxis=dict(range=[0, max(105, max(values.values()) * 1.15)], gridcolor="#1E293B"))
     return chart_layout(fig, 60 + 52 * len(values))
@@ -310,7 +310,7 @@ def training_provenance_expander(model_name, notebook_filename, training_info):
     nb_path = os.path.join(BASE_DIR, "notebooks", notebook_filename)
     if not os.path.exists(nb_path):
         nb_path = os.path.join(BASE_DIR, "models", model_name.lower().replace(" ", "_"), notebook_filename)
-    with st.expander(f"🎓 Model Training Provenance & Notebook ({notebook_filename})", expanded=False):
+    with st.expander(f"Model Training Provenance & Notebook ({notebook_filename})", expanded=False):
         c1, c2 = st.columns([2, 1])
         with c1:
             st.markdown(f"**Verified Model:** {model_name} · **Source Notebook:** `{notebook_filename}`")
@@ -321,7 +321,7 @@ def training_provenance_expander(model_name, notebook_filename, training_info):
                 with open(nb_path, "rb") as f:
                     nb_bytes = f.read()
                 st.download_button(
-                    label=f"📥 Download {notebook_filename}",
+                    label=f"Download {notebook_filename}",
                     data=nb_bytes,
                     file_name=notebook_filename,
                     mime="application/x-ipynb+json",
@@ -337,7 +337,7 @@ def training_provenance_expander(model_name, notebook_filename, training_info):
 
 def prepared_by():
     user = st.session_state.get("user") or {}
-    return f"{user['full_name']} (@{user['username']})" if user else ""
+    return f"{user['full_name']} (@{user['username']})"if user else ""
 
 
 def signature(*parts):
@@ -349,11 +349,11 @@ def signature(*parts):
 
 def pdf_button(label, key, sig, build, file_name, lazy=False, primary=False):
     """Download button for a generated PDF, built once per result (cached in the session).
-    lazy=True first shows a "Create" button — used for large admin exports."""
+    lazy=True first shows a "Create"button — used for large admin exports."""
     cache = st.session_state.setdefault("_pdf_cache", {})
     hit = cache.get(key)
     if hit is None or hit[0] != sig:
-        if lazy and not st.button(f"📄 Create {label}", key=f"make_{key}", use_container_width=True):
+        if lazy and not st.button(f"Create {label}", key=f"make_{key}", use_container_width=True):
             return
         try:
             with st.spinner("Creating PDF..."):
@@ -361,8 +361,8 @@ def pdf_button(label, key, sig, build, file_name, lazy=False, primary=False):
         except Exception as exc:
             st.error(f"Could not create the PDF: {exc}")
             return
-    st.download_button(f"📄 {label}", cache[key][1], file_name, "application/pdf", key=f"dl_{key}",
-                       use_container_width=True, type="primary" if primary else "secondary",
+    st.download_button(f"{label}", cache[key][1], file_name, "application/pdf", key=f"dl_{key}",
+                       use_container_width=True, type="primary"if primary else "secondary",
                        on_click=log, args=("PDF exported", file_name))
 
 
@@ -371,13 +371,13 @@ def extract_text_from_images(images, use_autoencoder=True, progress_label="Readi
     """Optional image enhancement (Autoencoder by default, Diffusion optional), then text extraction.
     guard=True keeps the original page whenever local OCR reads the enhanced one less confidently.
     Returns (text, originals, enhanced)."""
-    method = method or ("autoencoder" if use_autoencoder else "none")
+    method = method or ("autoencoder"if use_autoencoder else "none")
     originals, cleaned = [], []
     texts = []
     for i, img in enumerate(images):
         source = img
         if method != "none":
-            model = load_diffusion() if method == "diffusion" else load_autoencoder()
+            model = load_diffusion() if method == "diffusion"else load_autoencoder()
             steps = None
             if method == "diffusion":           # API first (image analysis -> steps), then the local Diffusion model
                 diagnosis = (diagnose_resume_image(img) if ai_available() else None) or local_image_diagnosis(img)
@@ -442,7 +442,7 @@ def is_admin():
 
 
 def ai_unavailable_notice():
-    st.info("AI insights are temporarily unavailable. Please try again in a moment.", icon="⏳")
+    st.info("AI insights are temporarily unavailable. Please try again in a moment.")
 
 
 def render_insights(ins):
@@ -458,26 +458,26 @@ def render_insights(ins):
         ui.metric("ATS Score", f"{s}/100", "Applicant tracking friendliness", ui.score_color(s))
     with c3:
         ui.metric("Candidate", ins.get("candidate_name", "Candidate"), ins.get("headline", ""))
-    st.markdown("#### 📝 Professional Summary")
+    st.markdown("#### Professional Summary")
     st.write(ins.get("summary", ""))
-    st.markdown("#### 🛠️ Key Skills")
+    st.markdown("#### Key Skills")
     ui.chips(ins.get("key_skills", []))
     a, b = st.columns(2)
     with a:
-        st.markdown("#### ✅ Strengths")
+        st.markdown("#### Strengths")
         for s in ins.get("strengths", []):
             st.markdown(f"- {s}")
     with b:
-        st.markdown("#### ⚠️ Gaps")
+        st.markdown("#### Gaps")
         for s in ins.get("gaps", []):
             st.markdown(f"- {s}")
-    st.markdown("#### 🚀 Suggestions")
+    st.markdown("#### Suggestions")
     for s in ins.get("suggestions", []):
         st.markdown(f"- {s}")
-    st.markdown("#### 🎯 Suitable Roles")
+    st.markdown("#### Suitable Roles")
     ui.chips(ins.get("suitable_roles", []), "good")
     if ins.get("interview_questions"):
-        with st.expander("❓ Suggested interview questions"):
+        with st.expander("Suggested interview questions"):
             for i, q in enumerate(ins["interview_questions"], 1):
                 st.markdown(f"**{i}.** {q}")
 
@@ -494,7 +494,7 @@ def cached_insights(text, role, features_items):
 def attempt_login(admin):
     """Sign-in button callback for the user tab (recruiters) or the admin tab (administrators only).
     It runs before the page is drawn, so a successful login goes straight to the dashboard."""
-    prefix = "admin" if admin else "user"
+    prefix = "admin"if admin else "user"
     identifier = st.session_state.get(f"{prefix}_identifier", "")
     password = st.session_state.get(f"{prefix}_password", "")
     user = auth.authenticate(identifier, password)
@@ -509,8 +509,8 @@ def attempt_login(admin):
         auth.log_activity(user, "Login failed", f"Used the {'Admin' if admin else 'User'} tab with "
                                                 f"{'an admin' if auth.is_admin(user) else 'a recruiter'} account",
                           client=client)
-        st.session_state[f"{prefix}_login_error"] = ("This is not an administrator account." if admin
-                                                    else "Administrators must sign in from the 🛡️ Admin tab.")
+        st.session_state[f"{prefix}_login_error"] = ("This is not an administrator account."if admin
+                                                    else "Administrators must sign in from the  Admin tab.")
         return
     st.session_state.user = user
     st.session_state.client = client
@@ -522,7 +522,7 @@ def attempt_login(admin):
 def login_error(prefix):
     message = st.session_state.pop(f"{prefix}_login_error", None)
     if message:
-        st.error(message, icon="🚫")
+        st.error(message)
 
 
 def login_page():
@@ -532,8 +532,8 @@ def login_page():
     with hero:
         ui.login_hero()
     with card:
-        ui.auth_header("Welcome back 👋", "Sign in to your workspace, create an account or open the admin console.")
-        login_tab, signup_tab, admin_tab = st.tabs(["🔐 Login", "📝 Sign Up", "🛡️ Admin"])
+        ui.auth_header("Welcome back ", "Sign in to your workspace, create an account or open the admin console.")
+        login_tab, signup_tab, admin_tab = st.tabs(["Login", "Sign Up", "Admin"])
         with login_tab:
             with st.form("login_form"):
                 ui.form_subtitle("Sign in with your username or email.")
@@ -564,7 +564,7 @@ def login_page():
                         (st.success if ok else st.error)(msg)
         with admin_tab:
             st.markdown(
-                """<div class="rg-admin-login"><div class="shield">🛡️</div><div><b>Administrator access</b>
+                """<div class="rg-admin-login"><div class="shield"></div><div><b>Administrator access</b>
 <span>Monitor logins, logouts, sessions and all user activity.</span></div></div>""",
                 unsafe_allow_html=True,
             )
@@ -573,10 +573,10 @@ def login_page():
                 st.text_input("Admin username", placeholder="admin_recruitgen", key="admin_identifier")
                 st.text_input("Admin password", type="password", placeholder="Enter the admin password",
                               key="admin_password")
-                st.form_submit_button("🛡️ Login as Admin", type="primary", use_container_width=True,
+                st.form_submit_button("Login as Admin", type="primary", use_container_width=True,
                                       on_click=attempt_login, args=(True,))
                 login_error("admin")
-        ui.trust_badges(["🔒 Salted & hashed passwords", "🛡️ Activity monitoring", "📄 Branded PDF reports"])
+        ui.trust_badges(["Salted & hashed passwords", "Activity monitoring", "Branded PDF reports"])
     ui.login_footer(f"© {datetime.now().year} RecruitGen · AI Recruitment & Candidate Screening System")
 
 
@@ -586,7 +586,7 @@ def login_page():
 
 def page_dashboard():
     user = st.session_state.user
-    ui.hero(f"Welcome back, {user['full_name'].split()[0]} 👋",
+    ui.hero(f"Welcome back, {user['full_name'].split()[0]} ",
             "RecruitGen combines computer vision, generative modeling and NLP into one AI-assisted recruitment pipeline.",
             eyebrow="Dashboard")
 
@@ -596,9 +596,9 @@ def page_dashboard():
         ui.metric("Resumes Screened", len(history), "All time")
     with c[1]:
         specs = active_specs()
-        ready = sum(model_hub().status(spec["key"]) == "loaded" for spec in specs)
+        ready = sum(model_hub().status(spec["key"]) == "loaded"for spec in specs)
         ui.metric("Models Active", f"{ready} / {len(specs)}",
-                  "All ready" if ready == len(specs) else "Loading in background…",
+                  "All ready"if ready == len(specs) else "Loading in background…",
                   ui.SUCCESS if ready == len(specs) else ui.WARNING)
     with c[2]:
         avg = sum(h["confidence"] or 0 for h in history) / len(history) if history else 0
@@ -607,42 +607,42 @@ def page_dashboard():
         top = pd.Series([h["predicted_role"] for h in history]).mode()[0] if history else "—"
         ui.metric("Most Common Role", top, "Across screened candidates")
 
-    st.markdown("### 🔄 Complete Pipeline")
-    ui.pipeline(["📄 Input Resume (Image / Text)", "🧹 Autoencoder", "🔤 Text Extraction",
-                 "📐 9 Features", "🤖 Transformer V3", "🧬 CVAE Role Fit", "🏆 Top 3 Roles"])
+    st.markdown("### Complete Pipeline")
+    ui.pipeline(["Input Resume (Image / Text)", "Autoencoder", "Text Extraction",
+                 "9 Features", "Transformer V3", "CVAE Role Fit", "Top 3 Roles"])
     st.caption("Autoencoder = resume cleaning · CVAE / VAE = candidate generation + role-fit · "
                "Transformer V3 = understanding + extraction + prediction")
 
-    st.markdown("### 🧠 AI Models")
+    st.markdown("### AI Models")
     specs = active_specs()
     cols = st.columns(len(specs))
     details = {
-        "autoencoder": ("🧹", "Encoder → Latent Space → Decoder (U-Net). Removes noise from scanned resumes. "
+        "autoencoder": ("Clean", "Encoder → Latent Space → Decoder (U-Net). Removes noise from scanned resumes. "
                               "Metrics: MSE, PSNR, SSIM."),
-        "cvae": ("🧬", "Conditional VAE with reparameterization. Generates synthetic candidates and ranks "
+        "cvae": ("Fit", "Conditional VAE with reparameterization. Generates synthetic candidates and ranks "
                        "role fit for 5 job roles."),
-        "transformer": ("🤖", "DistilBERT text encoder fused with 9 numerical features. Predicts the most "
+        "transformer": ("ML", "DistilBERT text encoder fused with 9 numerical features. Predicts the most "
                               "suitable job role with confidence."),
-        "gan": ("🧪", "Conditional WGAN-GP trained on the Kaggle Resume Dataset. Generates clearly labelled "
+        "gan": ("Gen", "Conditional WGAN-GP trained on the Kaggle Resume Dataset. Generates clearly labelled "
                       "synthetic profiles for dataset augmentation and testing."),
-        "diffusion": ("🌫️", "Conditional diffusion U-Net (DDIM). Restores noisy, blurred, shadowed or low-contrast "
+        "diffusion": ("Diff", "Conditional diffusion U-Net (DDIM). Restores noisy, blurred, shadowed or low-contrast "
                             "resume scans so OCR reads the text better."),
     }
     for col, spec in zip(cols, specs):
         with col:
             icon, body = details[spec["key"]]
             model = model_hub().models.get(spec["key"])
-            params = f"{model.num_params:,}" if model else "loading…"
+            params = f"{model.num_params:,}"if model else "loading…"
             ui.card(icon, spec["name"], f"{body}  •  Files: {spec['files']}  •  Parameters: {params}")
 
-    st.markdown("### ⚡ Quick Start")
+    st.markdown("### Quick Start")
     q = st.columns(3)
     with q[0]:
-        ui.card("📄", "Resume Analyzer", "Upload any resume (PDF, DOCX, image…) and run the full pipeline end to end.")
+        ui.card("Doc", "Resume Analyzer", "Upload any resume (PDF, DOCX, image…) and run the full pipeline end to end.")
     with q[1]:
-        ui.card("✨", "AI Assistant", "Resume insights, job-description matching, interview questions and chat.")
+        ui.card("AI", "AI Assistant", "Resume insights, job-description matching, interview questions and chat.")
     with q[2]:
-        ui.card("🧬", "CVAE Studio", "Check role fit for any profile and generate synthetic candidates.")
+        ui.card("Fit", "CVAE Studio", "Check role fit for any profile and generate synthetic candidates.")
 
 
 # ============================================================
@@ -655,7 +655,7 @@ def page_analyzer():
     ui.pipeline(["Upload", "Autoencoder", "Text Extraction", "9 Features", "Transformer V3", "CVAE Role Fit",
                  "AI Insights"])
 
-    up_tab, paste_tab = st.tabs(["📤 Upload Resume", "📝 Paste Resume Text"])
+    up_tab, paste_tab = st.tabs(["Upload Resume", "Paste Resume Text"])
     with up_tab:
         uploaded = st.file_uploader(
             "Drop a resume file", type=SUPPORTED_TYPES,
@@ -674,7 +674,7 @@ def page_analyzer():
             pasted = st.session_state["sample_text"]
             st.caption("Sample resume loaded — click **Analyze Resume**.")
 
-    if st.button("🚀 Analyze Resume", type="primary", use_container_width=True):
+    if st.button("Analyze Resume", type="primary", use_container_width=True):
         if not uploaded and not (pasted and pasted.strip()):
             st.warning("Please upload a resume file or paste resume text.")
         else:
@@ -686,18 +686,18 @@ def page_analyzer():
 
 
 def run_analysis(uploaded, pasted, use_ae, method="autoencoder", guard=False):
-    method_name = "Diffusion" if method == "diffusion" else "Autoencoder"
+    method_name = "Diffusion"if method == "diffusion"else "Autoencoder"
     result = {"file_name": uploaded.name if uploaded else "Pasted text", "originals": [], "denoised": [],
               "enhancer": method_name}
     with st.status("Running RecruitGen pipeline...", expanded=True) as status:
         if uploaded:
-            st.write("📄 Reading resume file...")
+            st.write("Reading resume file...")
             parsed = read_resume(uploaded)
             text = parsed["text"]
             if parsed["images"]:
                 if use_ae:
-                    st.write(f"🧹 {method_name}: enhancing resume image...")
-                st.write("🔤 Extracting text from resume image...")
+                    st.write(f" {method_name}: enhancing resume image...")
+                st.write("Extracting text from resume image...")
                 text, result["originals"], result["denoised"] = extract_text_from_images(
                     parsed["images"], use_ae, method=method if use_ae else "none", guard=guard)
         else:
@@ -709,19 +709,19 @@ def run_analysis(uploaded, pasted, use_ae, method="autoencoder", guard=False):
             return
         result["text"] = text
 
-        st.write("📐 Extracting 9 candidate features...")
+        st.write("Extracting 9 candidate features...")
         from models.transformer_v3.feature_extractor import extract_features
         features = extract_features(text)
         result["features"] = features
 
-        st.write("🤖 Transformer V3: predicting job role...")
+        st.write("Transformer V3: predicting job role...")
         role, conf, probs = load_transformer().predict(text, features)
         result["prediction"] = {"role": role, "confidence": conf, "probabilities": probs}
 
-        st.write("🧬 CVAE: calculating role fit...")
+        st.write("CVAE: calculating role fit...")
         result["role_fit"] = load_cvae().role_fit(features)
 
-        st.write("✨ Generating AI insights...")
+        st.write("Generating AI insights...")
         result["insights"] = cached_insights(text, role, tuple(features.items())) if ai_available() else None
         status.update(label="Analysis complete", state="complete", expanded=False)
 
@@ -733,7 +733,7 @@ def run_analysis(uploaded, pasted, use_ae, method="autoencoder", guard=False):
         role, conf, result["role_fit"][0]["role"], result["role_fit"][0]["fit_score"], ins.get("overall_score"),
     )
     log("Resume analyzed", f"{result['file_name']} → {role} ({conf:.1f}%), best fit {result['role_fit'][0]['role']}")
-    st.toast("Resume analysed successfully", icon="🎉")
+    st.toast("Resume analysed successfully", icon="")
 
 
 def render_analysis(a):
@@ -749,7 +749,7 @@ def render_analysis(a):
         ui.metric("Best Role Fit", fit[0]["role"], f"CVAE fit score {fit[0]['fit_score']:.1f}%")
     with c[3]:
         s = ins.get("overall_score")
-        ui.metric("Resume Score", f"{s}/100" if s is not None else "—", "AI quality assessment",
+        ui.metric("Resume Score", f"{s}/100"if s is not None else "—", "AI quality assessment",
                   ui.score_color(s) if s is not None else None)
 
     st.markdown("<br>", unsafe_allow_html=True)
@@ -762,7 +762,7 @@ def render_analysis(a):
 
     if a["denoised"]:
         enhancer = a.get("enhancer", "Autoencoder")
-        with st.expander(f"🧹 {enhancer} — original vs enhanced resume", expanded=True):
+        with st.expander(f" {enhancer} — original vs enhanced resume", expanded=True):
             l, r = st.columns(2)
             l.image(a["originals"][0], caption="Original resume", use_container_width=True)
             r.image(a["denoised"][0], caption=f"Enhanced by {enhancer}", use_container_width=True)
@@ -772,11 +772,11 @@ def render_analysis(a):
                                                                               pred),
                            lambda: pdf.build_clean_resume_pdf(a["denoised"][0]),
                            pdf.pdf_filename("clean resume", name))
-            d2.download_button("🖼️ Clean resume (PNG)", png_bytes(a["denoised"][0]), "denoised_resume.png",
+            d2.download_button("Clean resume (PNG)", png_bytes(a["denoised"][0]), "denoised_resume.png",
                                "image/png", use_container_width=True)
 
-    t1, t2, t3, t4, t5 = st.tabs(["🤖 Transformer V3", "🧬 CVAE Role Fit", "📐 9 Features", "✨ AI Insights",
-                                  "📄 Resume Text"])
+    t1, t2, t3, t4, t5 = st.tabs(["Transformer V3", "CVAE Role Fit", "9 Features", "AI Insights",
+                                  "Resume Text"])
     with t1:
         l, r = st.columns([1, 1.4])
         with l:
@@ -796,7 +796,7 @@ def render_analysis(a):
             render_insights(ins)
         else:
             ai_unavailable_notice()
-            if st.button("🔄 Retry AI insights"):
+            if st.button("Retry AI insights"):
                 cached_insights.clear()
                 a["insights"] = cached_insights(a["text"], pred["role"], tuple(a["features"].items()))
                 st.rerun()
@@ -805,13 +805,13 @@ def render_analysis(a):
 
 
 def render_role_fit(fit):
-    st.markdown("#### 🏆 Top 3 Recommended Roles")
+    st.markdown("####  Top 3 Recommended Roles")
     cols = st.columns(3)
     for i, (col, r) in enumerate(zip(cols, fit[:3]), 1):
         with col:
             ui.role_card(i, r["role"], r["fit_score"],
                          f"CVAE {r['cvae_score']:.1f}% · Relevance {r['relevance_score']:.1f}%")
-    st.markdown("#### 📋 Complete Role Ranking")
+    st.markdown("####  Complete Role Ranking")
     df = pd.DataFrame([{
         "Rank": i, "Role": r["role"], "Fit Score (%)": round(r["fit_score"], 2),
         "CVAE Score (%)": round(r["cvae_score"], 2), "Relevance (%)": round(r["relevance_score"], 2),
@@ -847,7 +847,7 @@ def bulk_manager():
 
 def _fmt_secs(s):
     s = int(s)
-    return f"{s // 3600}h {s % 3600 // 60:02d}m" if s >= 3600 else f"{s // 60}m {s % 60:02d}s" if s >= 60 else f"{s}s"
+    return f"{s // 3600}h {s % 3600 // 60:02d}m"if s >= 3600 else f"{s // 60}m {s % 60:02d}s"if s >= 60 else f"{s}s"
 
 
 def bulk_rows_table(job):
@@ -855,9 +855,9 @@ def bulk_rows_table(job):
     out = []
     for it in job["items"]:
         r = job["rows"].get(it["resume_id"], {})
-        state = {"pending": "⏳ Waiting", "processing": "⚙️ Processing"}.get(it["state"], r.get("status", ""))
-        if it["state"] == "processing" and job.get("current"):
-            state = f"⚙️ {job['current']['stage']}"
+        state = {"pending": "Waiting", "processing": "Processing"}.get(it["state"], r.get("status", ""))
+        if it["state"] == "processing"and job.get("current"):
+            state = f" {job['current']['stage']}"
         out.append({"Resume ID": it["resume_id"], "Filename": it["filename"], "Status": state,
                     "Enhancement": r.get("enhancement_method", ""), "Language": r.get("ocr_language", ""),
                     "Pages": r.get("pages_processed", ""), "Time (s)": r.get("processing_time_seconds"),
@@ -889,7 +889,7 @@ def bulk_job_view(job, live):
         st.markdown(f"**{len(active)} of {job.get('workers_used', 1)} parallel workers busy** · batch elapsed "
                     f"**{_fmt_secs(elapsed)}**")
         for cur in active:
-            st.caption(f"⚙️ {cur['resume_id']} · {cur['filename']} — {cur['stage']} "
+            st.caption(f" {cur['resume_id']} · {cur['filename']} — {cur['stage']} "
                        f"({_fmt_secs(time.time() - cur['since'])})")
     elif job["state"] == "interrupted":
         st.caption("This batch was interrupted (the server restarted). Click **Resume / retry** to finish it.")
@@ -905,7 +905,7 @@ def bulk_live_view(batch_id):
     job = mgr.get(st.session_state.user["id"], batch_id)
     if not job:
         return
-    if st.button("⏹ Stop processing", key=f"bulk_stop_{batch_id}", disabled=bool(job.get("cancel")),
+    if st.button("Stop processing", key=f"bulk_stop_{batch_id}", disabled=bool(job.get("cancel")),
                  help="Finished resumes keep their results; the rest can be processed later with Resume."):
         mgr.stop(st.session_state.user["id"], batch_id)
         log("Bulk batch stopped", f"{_progress_text(job)} completed")
@@ -931,7 +931,7 @@ def bulk_section():
     mgr = bulk_manager()
     jobs = mgr.list(user_id)
 
-    with st.expander("📤 New batch", expanded=not jobs):
+    with st.expander("New batch", expanded=not jobs):
         up = st.file_uploader(f"ZIP with up to {bulk.LIMITS['max_files']} resumes (PDF, PNG, JPG, JPEG)", type=["zip"],
                               key="bulk_zip")
         c = st.columns(3)
@@ -948,11 +948,11 @@ def bulk_section():
         if up is not None:
             items, err = bulk.inspect_zip(up.getvalue())
             if err:
-                st.error(err, icon="🚫")
+                st.error(err)
             else:
                 ok = [i for i in items if not i["error"]]
                 bad = [i for i in items if i["error"]]
-                pages_guess = sum(1 if i["kind"] == "image" else 2 for i in ok)
+                pages_guess = sum(1 if i["kind"] == "image"else 2 for i in ok)
                 st.markdown(f"**{len(items)} files found** · {len(ok)} ready to process · {len(bad)} rejected "
                             f"(they still get a row in the CSV) · rough time "
                             f"**{_fmt_secs(pages_guess * BULK_SECONDS_PER_PAGE[enhancement])}** on this CPU "
@@ -960,9 +960,9 @@ def bulk_section():
                 if bad:
                     st.dataframe(pd.DataFrame([{"Filename": i["filename"], "Reason": i["error"]} for i in bad]),
                                  hide_index=True, use_container_width=True)
-                if st.button("🚀 Start processing", type="primary", use_container_width=True):
+                if st.button("Start processing", type="primary", use_container_width=True):
                     opts = {"enhancement": enhancement.lower(), "guard": guard, "max_pages": max_pages,
-                            "ocr_engine": "local" if engine.startswith("Local") else "ai_vision", "workers": workers}
+                            "ocr_engine": "local"if engine.startswith("Local") else "ai_vision", "workers": workers}
                     st.session_state.bulk_selected = mgr.submit(user_id, up.name, items, opts)
                     log("Bulk batch started", f"{len(items)} files · {enhancement} · "
                                               f"{'local' if engine.startswith('Local') else 'AI vision'} OCR")
@@ -972,7 +972,7 @@ def bulk_section():
     if not jobs:
         return
     labels = {j["id"]: f"{j['zip_name']} · {datetime.fromtimestamp(j['created']).strftime('%d %b %H:%M')} · "
-                       f"{len(j['items'])} files · {j['state']}" for j in jobs}
+                       f"{len(j['items'])} files · {j['state']}"for j in jobs}
     ids = list(labels)
     selected = st.session_state.get("bulk_selected")
     batch_id = st.selectbox("Batch", ids, index=ids.index(selected) if selected in ids else 0,
@@ -988,34 +988,34 @@ def bulk_section():
     if job["state"] == "finished":
         took = _fmt_secs((job["finished"] or time.time()) - (job["started"] or job["created"]))
         st.success(f"Batch complete in {took}: {k['success']} successful · {k['partial']} partially successful · "
-                   f"{k['failed']} failed — {k['total']} rows in the results.", icon="✅")
+                   f"{k['failed']} failed — {k['total']} rows in the results.")
     elif job["state"] == "stopped":
         st.warning(f"Batch stopped by you — {k['completed']} of {k['total']} resumes processed. The downloads contain "
                    "every row (unprocessed files are marked as not processed). Click **Resume / retry** to finish.",
-                   icon="⏹")
+                   icon="")
     rows, structured = mgr.results(user_id, batch_id)
     stem = os.path.splitext(job["zip_name"])[0][:40] or "batch"
     d = st.columns(3)
-    d[0].download_button("⬇️ Extracted text (CSV)", bulk.to_csv(rows, bulk.TEXT_COLUMNS), f"{stem}_extracted_text.csv",
+    d[0].download_button("Download Extracted text (CSV)", bulk.to_csv(rows, bulk.TEXT_COLUMNS), f"{stem}_extracted_text.csv",
                          "text/csv", use_container_width=True, type="primary",
                          on_click=log, args=("Bulk results exported", f"text CSV · {len(rows)} rows"))
-    d[1].download_button("⬇️ Candidate fields (CSV)", bulk.to_csv(structured, bulk.STRUCTURED_COLUMNS),
+    d[1].download_button("Download Candidate fields (CSV)", bulk.to_csv(structured, bulk.STRUCTURED_COLUMNS),
                          f"{stem}_candidates.csv", "text/csv", use_container_width=True,
                          on_click=log, args=("Bulk results exported", f"structured CSV · {len(rows)} rows"))
-    d[2].download_button("⬇️ Excel report (dashboard + profiles)", bulk.to_excel(rows, structured, job),
+    d[2].download_button("Download Excel report (dashboard + profiles)", bulk.to_excel(rows, structured, job),
                          f"{stem}_results.xlsx",
                          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", use_container_width=True,
                          on_click=log, args=("Bulk results exported", f"Excel · {len(rows)} rows"))
     st.caption("Structured fields (name, email, phone, skills, education, experience) are filled only when a clear "
                "pattern is found; otherwise they are left empty.")
     c = st.columns(2)
-    retryable = sum(1 for it in job["items"] if it["state"] == "pending" or (
+    retryable = sum(1 for it in job["items"] if it["state"] == "pending"or (
         not it["error"] and job["rows"].get(it["resume_id"], {}).get("status") == "Failed"))
-    if c[0].button(f"🔁 Resume / retry ({retryable} files)", use_container_width=True, disabled=not retryable):
+    if c[0].button(f"Resume / retry ({retryable} files)", use_container_width=True, disabled=not retryable):
         mgr.retry(user_id, batch_id)
         log("Bulk batch retried", f"{retryable} files")
         st.rerun()
-    if c[1].button("🗑️ Delete batch and its files", use_container_width=True):
+    if c[1].button("Delete batch and its files", use_container_width=True):
         mgr.delete(user_id, batch_id)
         st.session_state.pop("bulk_selected", None)
         st.rerun()
@@ -1066,11 +1066,11 @@ def page_autoencoder():
     ae = load_autoencoder()
     ui.hero("Autoencoder — Resume Image Cleaning",
             "Upload a resume → AI image analysis → Encoder → Latent Space → Decoder → clean resume → OCR text",
-            eyebrow="Model 1 of 3 · " + ("encoder_v2.h5 + decoder_v2.h5" if ae.version == "v2"
+            eyebrow="Model 1 of 3 · " + ("encoder_v2.h5 + decoder_v2.h5"if ae.version == "v2"
                                          else "encoder.h5 + decoder.h5"))
     c = st.columns(4)
     with c[0]:
-        ui.metric("Autoencoder", "Ready", "v2 · fine-tuned on real resumes" if ae.version == "v2" else "v1 · original",
+        ui.metric("Autoencoder", "Ready", "v2 · fine-tuned on real resumes"if ae.version == "v2"else "v1 · original",
                   ui.SUCCESS)
     with c[1]:
         ui.metric("Parameters", f"{ae.num_params:,}", "U-Net encoder + decoder")
@@ -1092,17 +1092,17 @@ def page_autoencoder():
         }
     )
 
-    clean_tab, demo_tab = st.tabs(["🧹 Clean My Resume", "🧪 Evaluation Demo"])
+    clean_tab, demo_tab = st.tabs(["Clean Resume", "Evaluation Demo"])
     with clean_tab:
         uploaded = st.file_uploader("Upload a resume image or scanned PDF", type=IMAGE_TYPES + ["pdf"], key="ae_upload")
-        with st.expander("⚙️ Settings", expanded=False):
+        with st.expander("Settings", expanded=False):
             c = st.columns(2)
-            smart = c[0].checkbox("🧠 Smart mode — AI image analysis first, then the Autoencoder", value=True,
+            smart = c[0].checkbox("Smart mode — AI image analysis first, then the Autoencoder", value=True,
                                   key="ae_smart")
             run_ocr = c[1].checkbox("Compare OCR text (local OCR)", value=True, key="ae_ocr")
             use_sample = os.path.exists(BLURRED_SAMPLE) and st.checkbox("Use sample resume image (blurred scan)",
                                                                          value=False, key="ae_sample")
-            rerun = st.button("🔁 Clean again", use_container_width=True, key="ae_rerun")
+            rerun = st.button("Clean again", use_container_width=True, key="ae_rerun")
 
         image, source_name, key = None, "", None
         if uploaded:
@@ -1131,14 +1131,14 @@ def page_autoencoder():
                 st.caption(f"The Autoencoder could not process this image ({res['error']}); the original is kept.")
             dg = res.get("diagnosis")
             if dg:
-                st.markdown(f"**🧠 Image analysis:** {', '.join(dg['degradations']) or 'no visible degradation'} · "
+                st.markdown(f"** Image analysis:** {', '.join(dg['degradations']) or 'no visible degradation'} · "
                             f"severity **{dg['severity']}** · text legible **{'yes' if dg['text_legible'] else 'no'}**")
                 if not dg["text_legible"]:
                     st.caption("The text in this image is barely legible — cleaning cannot restore detail that is no "
                                "longer in the image; a sharper scan gives better OCR.")
             cols = st.columns(len(outputs))
             for col, (name, (img, secs)) in zip(cols, outputs.items()):
-                col.image(img, caption=f"{name} · {img.size[0]}×{img.size[1]}" + (f" · {secs:.1f}s" if secs else ""),
+                col.image(img, caption=f"{name} · {img.size[0]}×{img.size[1]}" + (f" · {secs:.1f}s"if secs else ""),
                           use_container_width=True)
             if ocr:
                 st.dataframe(pd.DataFrame([ocr_row(n, img, ocr.get(n), secs) for n, (img, secs) in outputs.items()]),
@@ -1152,13 +1152,13 @@ def page_autoencoder():
                               horizontal=True, key="ae_choice",
                               help="Defaults to the image read best by OCR. The original file is always preserved.")
             if ocr:
-                with st.expander("🔤 OCR text", expanded=True):
+                with st.expander("OCR Text", expanded=True):
                     tcols = st.columns(len(ocr))
                     for col, (name, o) in zip(tcols, ocr.items()):
                         col.markdown(f"**{name}**")
                         col.text_area(name, (o or {}).get("text", ""), height=240, label_visibility="collapsed",
                                       key=f"ae_ocr_{name}")
-            if "Cleaned" in outputs:
+            if "Cleaned"in outputs:
                 den = outputs["Cleaned"][0]
                 report = {"mode": "denoise", "orig": outputs["Original"][0], "den": den, "metrics": res["metrics"]}
                 sig = signature("clean", res["metrics"], den.size, res["source"])
@@ -1166,16 +1166,16 @@ def page_autoencoder():
                 with d[0]:
                     pdf_button("Clean resume (PDF)", "ae_clean_pdf", sig, lambda: pdf.build_clean_resume_pdf(den),
                                pdf.pdf_filename("clean resume", res["source"]), primary=True)
-                d[1].download_button("🖼️ Clean resume (PNG)", png_bytes(den), "clean_resume.png", "image/png",
+                d[1].download_button("Clean resume (PNG)", png_bytes(den), "clean_resume.png", "image/png",
                                      use_container_width=True, key="ae_png")
                 with d[2]:
                     pdf_button("Cleaning report (PDF)", "ae_clean_report", sig,
                                lambda: pdf.build_denoise_report_pdf(report, prepared_by(), res["source"]),
                                pdf.pdf_filename("denoising report", res["source"]))
                 if ocr.get(choice):
-                    d[3].download_button("⬇️ OCR text (TXT)", ocr[choice]["text"].encode(), "resume_ocr.txt",
+                    d[3].download_button("OCR text (TXT)", ocr[choice]["text"].encode(), "resume_ocr.txt",
                                          "text/plain", use_container_width=True, key="ae_txt")
-            if st.button(f"🔤 Read the {choice.lower()} image with the AI vision OCR", use_container_width=True,
+            if st.button(f"Read the {choice.lower()} image with the AI vision OCR", use_container_width=True,
                          key="ae_vision_btn"):
                 with st.spinner("Reading text..."):
                     st.session_state.ae_vision = (choice, image_to_text(outputs[choice][0]))
@@ -1207,7 +1207,7 @@ def autoencoder_demo():
     if image is None:
         return
 
-    if st.button("✨ Run evaluation demo", type="primary", use_container_width=True):
+    if st.button("Run evaluation demo", type="primary", use_container_width=True):
         from models.autoencoder.autoencoder import add_noise, mse, psnr, ssim
         bar = st.progress(0.0, text="Encoding → latent space → decoding...")
         update = lambda p: bar.progress(p, text=f"Processing tiles... {p * 100:.0f}%")  # noqa: E731
@@ -1242,7 +1242,7 @@ def autoencoder_demo():
     else:
         l, r = st.columns(2)
         o, dn = res["orig"].size, res["den"].size
-        upscale = f" · {dn[0] / o[0]:.1f}× super-resolved" if dn[0] > o[0] else ""
+        upscale = f" · {dn[0] / o[0]:.1f}× super-resolved"if dn[0] > o[0] else ""
         l.image(res["orig"], caption=f"Original · {o[0]}×{o[1]}", use_container_width=True)
         r.image(res["den"], caption=f"Denoised by Autoencoder · {dn[0]}×{dn[1]}{upscale}", use_container_width=True)
         d = res["metrics"]["den"]
@@ -1264,7 +1264,7 @@ def autoencoder_demo():
     with d2:
         pdf_button("Clean resume (PDF)", "ae_clean", sig, lambda: pdf.build_clean_resume_pdf(res["den"]),
                    pdf.pdf_filename("clean resume", source))
-    d3.download_button("🖼️ Clean resume (PNG)", png_bytes(res["den"]), "denoised_resume.png", "image/png",
+    d3.download_button("Clean resume (PNG)", png_bytes(res["den"]), "denoised_resume.png", "image/png",
                        use_container_width=True)
 
 
@@ -1311,13 +1311,13 @@ def page_diffusion():
         else:
             ui.metric("Diffusion Model", "Ready", f"trained {diff.config['training'].get('steps', '—')} steps", ui.SUCCESS)
     with c[1]:
-        ui.metric("Parameters", f"{diff.num_params:,}" if diff else "—", "Conditional U-Net")
+        ui.metric("Parameters", f"{diff.num_params:,}"if diff else "—", "Conditional U-Net")
     with c[2]:
         ui.metric("Device", diff.device.type.upper() if diff else "CPU", "Enhancement runs locally")
     with c[3]:
-        ui.metric("Sampling", f"{diff.steps} DDIM steps" if diff else "—", "Per enhanced page")
+        ui.metric("Sampling", f"{diff.steps} DDIM steps"if diff else "—", "Per enhanced page")
 
-    st.markdown("### 📦 Bulk Resume Processing")
+    st.markdown("###  Bulk Resume Processing")
     bulk_section()
 
 
@@ -1344,11 +1344,11 @@ def page_cvae():
         }
     )
 
-    fit_tab, gen_tab = st.tabs(["🎯 Role Fit Analysis", "🧪 Synthetic Candidate Generation"])
+    fit_tab, gen_tab = st.tabs(["Role Fit Analysis", "Synthetic Candidate Generation"])
 
     with fit_tab:
         base = st.session_state.get("last_features", DEFAULT_FEATURES)
-        if "last_features" in st.session_state:
+        if "last_features"in st.session_state:
             st.caption("Pre-filled with the features of the last analysed resume.")
         candidate = {}
         cols = st.columns(3)
@@ -1361,7 +1361,7 @@ def page_cvae():
                 else:
                     candidate[key] = st.slider(label, float(lo), float(hi), float(val), float(step), help=meaning,
                                                key=f"cvae_{key}")
-        if st.button("🧬 Calculate Role Fit", type="primary", use_container_width=True):
+        if st.button("Calculate Role Fit", type="primary", use_container_width=True):
             with st.spinner("CVAE encoding candidate and reconstructing for each role..."):
                 st.session_state.cvae_fit = load_cvae().role_fit(candidate)
                 st.session_state.cvae_fit_input = dict(candidate)
@@ -1382,7 +1382,7 @@ def page_cvae():
         role = c[0].selectbox("Target role (condition)", ROLE_NAMES)
         n = c[1].slider("Number of candidates", 1, 25, 8)
         seed = c[2].number_input("Random seed", 0, 9999, 42)
-        if st.button("🧪 Generate Synthetic Candidates", type="primary", use_container_width=True):
+        if st.button("Generate Synthetic Candidates", type="primary", use_container_width=True):
             with st.spinner("Sampling latent space and decoding candidates..."):
                 rows = load_cvae().generate(role, n, int(seed))
             st.session_state.cvae_gen = (role, rows)
@@ -1391,7 +1391,7 @@ def page_cvae():
         if st.session_state.get("cvae_gen"):
             role, rows = st.session_state.cvae_gen
             df = pd.DataFrame(rows).rename(columns={**FEATURE_LABEL, "role_relevance": f"{role} Relevance (%)"})
-            df.insert(0, "Candidate", [f"SYN-{i:03d}" for i in range(1, len(df) + 1)])
+            df.insert(0, "Candidate", [f"SYN-{i:03d}"for i in range(1, len(df) + 1)])
             st.dataframe(df, hide_index=True, use_container_width=True)
             mean_profile = pd.DataFrame(rows)[[f[0] for f in FEATURES]].mean().to_dict()
             l, r = st.columns(2)
@@ -1407,7 +1407,7 @@ def page_cvae():
                            lambda: pdf.build_synthetic_pdf(role, rows, feature_scores(mean_profile), prepared_by(),
                                                            gen_seed),
                            pdf.pdf_filename("synthetic candidates", role), primary=True)
-            g2.download_button("⬇️ Synthetic candidates (CSV)", df.to_csv(index=False).encode(),
+            g2.download_button("Download Candidates (CSV)", df.to_csv(index=False).encode(),
                                f"synthetic_{role.replace('/', '_').replace(' ', '_').lower()}.csv", "text/csv",
                                use_container_width=True)
 
@@ -1424,7 +1424,7 @@ GAN_TRAIN_CMD = "python -m models.gan.train"
 def gan_table(rows, start=1):
     """Generated rows -> display table. Every row carries an explicit synthetic label."""
     df = pd.DataFrame(rows).rename(columns={**FEATURE_LABEL, "job_role": "Job Role"})
-    df.insert(0, "Candidate", [f"GAN-SYN-{i:04d}" for i in range(start, start + len(df))])
+    df.insert(0, "Candidate", [f"GAN-SYN-{i:04d}"for i in range(start, start + len(df))])
     df.insert(1, "Data Source", SYNTHETIC_LABEL)
     return df
 
@@ -1482,10 +1482,10 @@ def load_hybrid():
 def hybrid_table(rows, descriptions):
     from models.gan.hybrid import DESCRIPTION_SOURCE, GAN_SOURCE
     df = pd.DataFrame(rows).rename(columns={**FEATURE_LABEL, "job_role": "Job Role"})
-    df.insert(0, "Candidate", [f"HYB-SYN-{i:04d}" for i in range(1, len(df) + 1)])
+    df.insert(0, "Candidate", [f"HYB-SYN-{i:04d}"for i in range(1, len(df) + 1)])
     df.insert(1, "Data Source", "SYNTHETIC")
     df.insert(2, "Feature Values", GAN_SOURCE)
-    df["Description Source"] = [DESCRIPTION_SOURCE if i in descriptions else "—" for i in range(len(rows))]
+    df["Description Source"] = [DESCRIPTION_SOURCE if i in descriptions else "—"for i in range(len(rows))]
     for key, label in (("title", "Title"), ("skills", "Skills"), ("projects", "Projects"),
                        ("certifications", "Certifications"), ("degree", "Degree"), ("summary", "Summary")):
         df[label] = [descriptions.get(i, {}).get(key, "") for i in range(len(rows))]
@@ -1497,13 +1497,13 @@ def hybrid_generator_section():
     from models.gan.gan import checkpoint_available
 
     if not checkpoint_available(hy.HYBRID_DIR):
-        st.info("The hybrid 5-role generator has not been trained yet:", icon="ℹ️")
+        st.info("The hybrid 5-role generator has not been trained yet:")
         st.code(f"cd RecruitGen\n{HYBRID_TRAIN_CMD}", language="bash")
         return
     try:
         hyb = load_hybrid()
     except Exception as exc:
-        st.error(f"The hybrid generator could not be loaded: {exc}", icon="❌")
+        st.error(f"The hybrid generator could not be loaded: {exc}")
         return
     info = hyb.gan.training_info
     c = st.columns(4)
@@ -1528,7 +1528,7 @@ def hybrid_generator_section():
         exp_range = c[0].slider("Experience range (years)", 0.0, 20.0, (0.0, 20.0), 0.5)
         prefs = c[1].multiselect("Skill preferences", list(hy.SKILL_FEATURES))
         min_score = st.slider("Minimum score for the preferred skills", 15, 100, 30, 15, disabled=False)
-        with st.expander("⚙️ Generation settings"):
+        with st.expander("Generation settings"):
             g = st.columns(2)
             diversity = g[0].slider("Diversity (noise scale)", 0.5, 1.5, 1.0, 0.05,
                                     help="Below 1 = more typical profiles, above 1 = more varied profiles.")
@@ -1537,7 +1537,7 @@ def hybrid_generator_section():
                                          value=True)
             dedupe = g[1].checkbox("Remove duplicate profiles", value=True)
             no_copy = g[1].checkbox("Exclude exact copies of training rows", value=True)
-        submitted = st.form_submit_button("🧬 Generate Hybrid Profiles", type="primary", use_container_width=True)
+        submitted = st.form_submit_button("Generate Hybrid Profiles", type="primary", use_container_width=True)
 
     if submitted:
         constraints = {hy.SKILL_FEATURES[p]: float(min_score) for p in prefs}
@@ -1578,12 +1578,12 @@ def hybrid_generator_section():
                       f"Validated · {summary['failed_validation']} rejected")
     if len(rows) < res["requested"]:
         st.warning(f"Only {len(rows)} of {res['requested']} profiles passed the filters — widen the experience range, "
-                   "lower the skill minimum or raise the diversity.", icon="⚠️")
+                   "lower the skill minimum or raise the diversity.", icon="")
     if summary is not None:
         problems = [s for s in summary["status"] if s not in ("ok", "cached")]
         if problems and not summary["validated"]:
             st.info("AI-assisted descriptions are unavailable right now ("
-                    + ", ".join(AI_STATUS_TEXT.get(p, p) for p in problems) + ") — showing GAN-only profiles.", icon="⏳")
+                    + ", ".join(AI_STATUS_TEXT.get(p, p) for p in problems) + ") — showing GAN-only profiles.")
     if stats["rejected"]:
         with st.expander("Filter log (rejected GAN samples)"):
             st.dataframe(pd.DataFrame([{"Reason": k, "Samples": v} for k, v in stats["rejected"].items()]),
@@ -1599,7 +1599,7 @@ def hybrid_generator_section():
     with r:
         st.plotly_chart(bar_chart(feature_scores(mean_profile), "Average hybrid profile (0-100)", ""),
                         use_container_width=True)
-    st.download_button("⬇️ Hybrid synthetic profiles (CSV)", df.to_csv(index=False).encode(),
+    st.download_button("Download Hybrid synthetic profiles (CSV)", df.to_csv(index=False).encode(),
                        f"synthetic_hybrid_{_slug(res['role'])}_seed{res['seed']}.csv", "text/csv",
                        use_container_width=True, type="primary",
                        on_click=log, args=("Hybrid CSV exported", f"{len(df)} profiles · {res['role']}"))
@@ -1609,11 +1609,11 @@ def hybrid_comparison_section(original_gan):
     from models.gan import hybrid as hy
     from models.gan.gan import load_metrics
 
-    st.markdown("### ⚖️ Live comparison — original vs improved output")
+    st.markdown("###  Live comparison — original vs improved output")
     res = st.session_state.get("hyb_gen")
     if res and res["rows"]:
         n = len(res["rows"])
-        role = "Information Technology" if "Information Technology" in original_gan.role_names \
+        role = "Information Technology"if "Information Technology"in original_gan.role_names \
             else original_gan.role_names[0]
         orig_vals, _ = original_gan.generate_array({role: n}, seed=res["seed"])
         new_vals = np.array([[r[f] for f in hy.FEATURE_NAMES] for r in res["rows"]], dtype=float)
@@ -1622,24 +1622,24 @@ def hybrid_comparison_section(original_gan):
         st.dataframe(pd.DataFrame(live).T.rename(columns=COMPARE_LABELS).round(3), use_container_width=True)
         st.caption(f"Same batch size ({n}) and seed. Generate hybrid profiles in the first tab to refresh this table.")
     else:
-        st.info("Generate profiles in the 🧬 Hybrid Generator tab to compare them with the original GAN here.", icon="ℹ️")
+        st.info("Generate profiles in the  Hybrid Generator tab to compare them with the original GAN here.")
 
     metrics = load_metrics(hy.HYBRID_DIR)
     if not metrics:
-        st.info(f"No hybrid evaluation report yet — run `{HYBRID_TRAIN_CMD}`.", icon="ℹ️")
+        st.info(f"No hybrid evaluation report yet — run `{HYBRID_TRAIN_CMD}`.")
         return
     if metrics.get("quick_run"):
-        st.warning("This report comes from a QUICK test run — retrain without `--quick` for reportable numbers.", icon="⚠️")
+        st.warning("This report comes from a QUICK test run — retrain without `--quick` for reportable numbers.", icon="")
     st.caption(f"Computed {metrics['generated_at']} · {metrics['note']}")
 
-    st.markdown("### 📋 Original vs improved — full evaluation batch")
+    st.markdown("###  Original vs improved — full evaluation batch")
     st.dataframe(pd.DataFrame(metrics["original_vs_improved"]).T.rename(columns=COMPARE_LABELS).round(4),
                  use_container_width=True)
     seed_rep = metrics["seed_dataset"]
     st.caption(f"Seed data: {seed_rep['kept']} of {seed_rep['requested']} AI-assisted profiles passed validation "
                f"({', '.join(f'{k}: {v}' for k, v in sorted(seed_rep['rejected'].items(), key=lambda kv: -kv[1]))}).")
 
-    st.markdown("### 🔬 Feature distributions & similarity (held-out seed test split)")
+    st.markdown("###  Feature distributions & similarity (held-out seed test split)")
     st.dataframe(pd.DataFrame([{
         "Generator": name, "Mean KS": q["quality"]["mean_ks_statistic"],
         "Mean Wasserstein (0-1)": q["quality"]["mean_wasserstein_0_1"],
@@ -1652,7 +1652,7 @@ def hybrid_comparison_section(original_gan):
                      hide_index=True, use_container_width=True)
 
     aug_res = metrics["augmentation"]
-    st.markdown("### 🎯 Downstream classifier — untouched seed test split")
+    st.markdown("###  Downstream classifier — untouched seed test split")
     st.caption(f"{aug_res['classifier']} · train {aug_res['split_sizes']['train']} / val {aug_res['split_sizes']['val']} / "
                f"test {aug_res['split_sizes']['test']} validated seed profiles · mean ± std over seeds {aug_res['seeds']}.")
     rows = [{"Training data": "Seed only", "Strategy": "—",
@@ -1679,7 +1679,7 @@ def hybrid_comparison_section(original_gan):
     real_eval = metrics.get("real_check")
     if real_eval:
         first = next(iter(real_eval.values()))
-        st.markdown("### 🌍 Real check — Kaggle resumes labelled by their own job title")
+        st.markdown("###  Real check — Kaggle resumes labelled by their own job title")
         st.caption(f"{first['rows']} real resumes ({', '.join(f'{k}: {v}' for k, v in first['per_role'].items())}). "
                    f"Weak labels from the job title; never used for training or selection. Majority-class accuracy "
                    f"would be {first['majority_class_accuracy']:.3f}, so compare macro-F1.")
@@ -1705,21 +1705,21 @@ def page_gan():
     from models.gan.gan import checkpoint_available, load_metrics
 
     ui.hero("GAN Candidate Generator — Synthetic Profiles for Dataset Augmentation",
-            "Noise + Job Role → Generator → 9 Features ⇄ Critic (WGAN-GP) → Synthetic Candidate Profiles",
+            "Noise + Job Role → Generator → 9 Features <-> Critic (WGAN-GP) → Synthetic Candidate Profiles",
             eyebrow="Model 4 of 5 · generator.safetensors + config.json")
     st.warning("Every profile generated on this page is **synthetic** — produced by a GAN for dataset augmentation "
-               "and testing. They are not real candidates and must not be used for hiring decisions.", icon="🧪")
+               "and testing. They are not real candidates and must not be used for hiring decisions.", icon="Gen")
 
     # ---------------- model status ----------------
     if not checkpoint_available():
         st.error("GAN checkpoint not found in `models/gan/`. Train it first (Kaggle dataset: "
-                 f"{KAGGLE_URL}):", icon="❌")
+                 f"{KAGGLE_URL}):")
         st.code(f"cd RecruitGen\n{GAN_TRAIN_CMD}", language="bash")
         return
     try:
         gan = load_gan()
     except Exception as exc:
-        st.error(f"The GAN checkpoint could not be loaded: {exc}", icon="❌")
+        st.error(f"The GAN checkpoint could not be loaded: {exc}")
         return
     info = gan.training_info
     c = st.columns(4)
@@ -1734,18 +1734,18 @@ def page_gan():
         ui.metric("Trained On", f"{info.get('train_rows', 0):,} resumes", "Real train split only")
 
     real = load_processed()
-    gen_tab, aug_tab, eval_tab = st.tabs(["🧪 Generate Profiles", "📦 Dataset Augmentation",
-                                          "📊 Evaluation & CVAE Comparison"])
+    gen_tab, aug_tab, eval_tab = st.tabs(["Generate Profiles", "Dataset Augmentation",
+                                          "Evaluation & CVAE Comparison"])
 
     # ---------------- generation ----------------
     with gen_tab:
         c = st.columns(3)
         role = c[0].selectbox("Job role (condition)", gan.role_names,
                               index=gan.role_names.index("Information Technology")
-                              if "Information Technology" in gan.role_names else 0)
+                              if "Information Technology"in gan.role_names else 0)
         n = c[1].slider("Number of synthetic profiles", 1, 100, 10)
         seed = c[2].number_input("Random seed", 0, 99999, 42, key="gan_seed")
-        if st.button("🧪 Generate Synthetic Profiles", type="primary", use_container_width=True):
+        if st.button("Generate Synthetic Profiles", type="primary", use_container_width=True):
             with st.spinner("Sampling noise and running the generator..."):
                 st.session_state.gan_gen = (role, gan.generate(role, n, int(seed)), int(seed))
             st.session_state.pop("gan_ai", None)
@@ -1768,16 +1768,16 @@ def page_gan():
                                      "Synthetic mean (this batch)": [round(mean_profile[k], 2) for k in ref.index]})
                 with st.expander(f"Real vs synthetic feature means — {role}"):
                     st.dataframe(comp, hide_index=True, use_container_width=True)
-            st.download_button("⬇️ Synthetic profiles (CSV)", df.to_csv(index=False).encode(),
+            st.download_button("Download Synthetic profiles (CSV)", df.to_csv(index=False).encode(),
                                f"synthetic_gan_{_slug(role)}_seed{gen_seed}.csv", "text/csv",
                                use_container_width=True, type="primary",
                                on_click=log, args=("GAN CSV exported", f"{len(df)} synthetic profiles · {role}"))
 
-            st.markdown("#### ✨ Optional AI summary")
+            st.markdown("####  Optional AI summary")
             st.caption("The GAN generates the numbers in Python; the AI only describes the selected synthetic profile.")
             a, b = st.columns([2, 1])
             pick = a.selectbox("Synthetic profile", list(df["Candidate"]), label_visibility="collapsed")
-            if b.button("✨ Summarise profile", use_container_width=True):
+            if b.button("Summarise profile", use_container_width=True):
                 profile = rows[list(df["Candidate"]).index(pick)]
                 if not ai_available():
                     st.session_state.gan_ai = (pick, None)
@@ -1789,7 +1789,7 @@ def page_gan():
                 who, summary = st.session_state.gan_ai
                 if not summary:
                     st.info("AI summaries are unavailable right now (no API key, network or service error). "
-                            "Generation, tables and CSV export are unaffected.", icon="⏳")
+                            "Generation, tables and CSV export are unaffected.")
                 else:
                     st.markdown(f"**{who} · {SYNTHETIC_LABEL}** — {summary.get('summary', '')}")
                     x, y = st.columns(2)
@@ -1809,26 +1809,26 @@ def page_gan():
         st.markdown("Build a training dataset that mixes real Kaggle profiles with GAN-generated ones. "
                     "Every row has a `data_source` and `is_synthetic` column.")
         roles = st.multiselect("Job roles to augment", gan.role_names, default=gan.role_names)
-        mode = st.radio("Augmentation mode", ["➕ Fixed number per role", "⚖️ Balance every role up to a target"],
+        mode = st.radio("Augmentation mode", ["Fixed number per role", "Balance every role up to a target"],
                         horizontal=True)
         include_real = False
         real_scope = "train"
         if real is None:
             st.info(f"Processed real data not found (`{os.path.relpath(PROCESSED_PATH, BASE_DIR)}`). Run "
-                    f"`{GAN_TRAIN_CMD}` to create it — until then the export contains synthetic rows only.", icon="ℹ️")
+                    f"`{GAN_TRAIN_CMD}` to create it — until then the export contains synthetic rows only.")
         else:
             c = st.columns(2)
             include_real = c[0].checkbox("Include the real Kaggle rows", value=True)
             scope = c[1].radio("Real rows", ["Train split only (recommended — keeps the test split untouched)",
                                              "All real rows"], disabled=not include_real)
-            real_scope = "train" if scope.startswith("Train") else "all"
+            real_scope = "train"if scope.startswith("Train") else "all"
         real_rows = None
         if real is not None:
-            real_rows = real if real_scope == "all" else real[real["split"] == "train"]
+            real_rows = real if real_scope == "all"else real[real["split"] == "train"]
         base_counts = (real_rows["job_role"].value_counts().to_dict() if real_rows is not None
                        else info.get("train_role_counts", {}))
         c = st.columns(2)
-        if mode.startswith("➕"):
+        if mode.startswith(""):
             per_role = c[0].number_input("Synthetic profiles per role", 1, 2000, 50)
             counts = {r: int(per_role) for r in roles}
         else:
@@ -1838,10 +1838,10 @@ def page_gan():
         aug_seed = c[1].number_input("Random seed", 0, 99999, 7, key="gan_aug_seed")
         st.caption(f"{sum(counts.values()):,} synthetic rows will be generated for {len(roles)} roles.")
 
-        if st.button("📦 Build Augmented Dataset", type="primary", use_container_width=True, disabled=not roles):
+        if st.button("Build Augmented Dataset", type="primary", use_container_width=True, disabled=not roles):
             with st.spinner("Generating synthetic rows..."):
                 syn = pd.DataFrame(gan.generate_many(counts, int(aug_seed)))
-                syn.insert(0, "record_id", [f"GAN-SYN-{i:05d}" for i in range(1, len(syn) + 1)])
+                syn.insert(0, "record_id", [f"GAN-SYN-{i:05d}"for i in range(1, len(syn) + 1)])
                 syn["data_source"], syn["is_synthetic"], syn["split"] = SYNTHETIC_LABEL, True, "synthetic"
                 parts = [syn]
                 if include_real and real_rows is not None:
@@ -1871,7 +1871,7 @@ def page_gan():
             st.plotly_chart(chart_layout(fig, 80 + 22 * len(by_role)), use_container_width=True)
             st.dataframe(aug.head(200), hide_index=True, use_container_width=True)
             st.caption("Preview shows the first 200 rows.")
-            st.download_button("⬇️ Augmented dataset (CSV)", aug.to_csv(index=False).encode(),
+            st.download_button("Download Augmented dataset (CSV)", aug.to_csv(index=False).encode(),
                                "augmented_dataset_gan.csv", "text/csv", use_container_width=True, type="primary",
                                on_click=log, args=("GAN CSV exported", f"Augmented dataset · {len(aug)} rows"))
 
@@ -1879,15 +1879,15 @@ def page_gan():
     with eval_tab:
         metrics = load_metrics()
         if not metrics:
-            st.info(f"No evaluation report yet. Run `{GAN_TRAIN_CMD}` (or GAN_Training.ipynb) to compute it.", icon="ℹ️")
+            st.info(f"No evaluation report yet. Run `{GAN_TRAIN_CMD}` (or GAN_Training.ipynb) to compute it.")
             return
         if metrics.get("quick_run"):
             st.warning("This report comes from a QUICK test run (few iterations / seeds) — retrain without "
-                       "`--quick` for reportable numbers.", icon="⚠️")
+                       "`--quick` for reportable numbers.", icon="")
         st.caption(f"Computed {metrics['generated_at']} · {metrics['note']}")
         aug_res = metrics["augmentation"]
         sizes = aug_res["split_sizes"]
-        st.markdown("### 🎯 Downstream job-role classifier — real only vs augmented")
+        st.markdown("###  Downstream job-role classifier — real only vs augmented")
         st.caption(f"{aug_res['classifier']} · {len(metrics['role_names'])} job roles · train {sizes['train']} / "
                    f"validation {sizes['val']} / test {sizes['test']} real resumes · mean ± std over seeds "
                    f"{aug_res['seeds']} · augmentation strategy chosen on the validation split, reported on the "
@@ -1913,7 +1913,7 @@ def page_gan():
                 {"Sampler": name, "Strategy": st_["label"], "Synthetic rows": st_["synthetic_rows"],
                  "Val macro-F1": _mean_sd(st_["val"]["f1_macro"]), "Test macro-F1": _mean_sd(st_["test"]["f1_macro"]),
                  "Test accuracy": _mean_sd(st_["test"]["accuracy"]),
-                 "Chosen": "✅" if key == s["chosen_strategy"] else ""}
+                 "Chosen": ""if key == s["chosen_strategy"] else ""}
                 for name, s in aug_res["samplers"].items() for key, st_ in s["strategies"].items()
             ]), hide_index=True, use_container_width=True)
 
@@ -1932,7 +1932,7 @@ def page_gan():
                 st.plotly_chart(confusion_heatmap(detail[key]["confusion_matrix"], labels, f"Confusion matrix — {title}"),
                                 use_container_width=True)
 
-        st.markdown("### 🔬 GAN quality & diversity (evaluated separately)")
+        st.markdown("###  GAN quality & diversity (evaluated separately)")
         st.caption("Compared with the held-out real test split. 'Real reference' scores real training rows the same way, "
                    "i.e. what a perfect generator would achieve. Lower is better for KS / Wasserstein / gaps; "
                    "C2ST AUC near 0.5 means real and synthetic are hard to tell apart.")
@@ -1964,7 +1964,7 @@ def page_gan():
                                   legend=dict(orientation="h"), xaxis=dict(title="iteration"))
                 st.plotly_chart(chart_layout(fig, 360), use_container_width=True)
 
-        st.markdown("### 🧬 GAN vs the existing CVAE")
+        st.markdown("###  GAN vs the existing CVAE")
         st.dataframe(pd.DataFrame([
             {"": "Purpose in RecruitGen", "CVAE / VAE page": "Role-fit scoring + a few synthetic candidates",
              "GAN page": "Bulk synthetic profiles for dataset augmentation / testing"},
@@ -1978,17 +1978,17 @@ def page_gan():
                    "on the same Kaggle split, so the two generative approaches are compared on identical data. The "
                    "shipped CVAE weights are not modified.")
 
-        st.markdown("#### ✨ Optional AI explanation")
-        if st.button("✨ Explain these results", use_container_width=True):
+        st.markdown("####  Optional AI explanation")
+        if st.button("Explain these results", use_container_width=True):
             text = explain_gan_results(gan_results_summary(metrics)) if ai_available() else None
             st.session_state.gan_explain = text or ""
-        if "gan_explain" in st.session_state:
+        if "gan_explain"in st.session_state:
             if st.session_state.gan_explain:
                 st.markdown(st.session_state.gan_explain)
                 st.caption("AI-written explanation of the Python-computed numbers above — the numbers in the tables are "
                            "authoritative.")
             else:
-                st.info("AI explanations are unavailable right now. All metrics above are unaffected.", icon="⏳")
+                st.info("AI explanations are unavailable right now. All metrics above are unaffected.")
 
 
 # ============================================================
@@ -2016,9 +2016,9 @@ def page_transformer():
         }
     )
 
-    src = st.radio("Resume input", ["📝 Paste text", "📤 Upload file"], horizontal=True)
+    src = st.radio("Resume input", ["Paste text", "Upload file"], horizontal=True)
     text = ""
-    if src.startswith("📝"):
+    if src.startswith(""):
         default = st.session_state.get("analysis", {}).get("text", "")
         text = st.text_area("Textual resume", value=default, height=220,
                             placeholder="Machine Learning Engineer with 1.5 years of experience. Python, TensorFlow, "
@@ -2030,7 +2030,7 @@ def page_transformer():
                 text, _, _ = get_resume_text_from_upload(up, use_autoencoder=True)
             st.text_area("Extracted text", text, height=180)
 
-    if st.button("🔍 Extract Features & Predict Role", type="primary", use_container_width=True):
+    if st.button("Extract Features & Predict Role", type="primary", use_container_width=True):
         if len(text.strip()) < 20:
             st.warning("Please provide a more complete resume.")
         else:
@@ -2046,9 +2046,9 @@ def page_transformer():
     res = st.session_state.get("tr_result")
     if not res:
         return
-    st.markdown("### 📐 Extracted 9 Features")
+    st.markdown("### Extracted 9 Features")
     feats = dict(res["features"])
-    with st.expander("✏️ Adjust features and re-predict"):
+    with st.expander("Adjust features and re-predict"):
         cols = st.columns(3)
         for i, (key, label, meaning, lo, hi, step) in enumerate(FEATURES):
             with cols[i % 3]:
@@ -2057,7 +2057,7 @@ def page_transformer():
                 else:
                     feats[key] = st.number_input(label, float(lo), float(hi), float(feats[key]), float(step),
                                                  key=f"tr_{key}")
-        if st.button("🔁 Re-predict with adjusted features"):
+        if st.button("Re-predict with adjusted features"):
             res["features"] = feats
             res["pred"] = load_transformer().predict(res["text"], feats)
             st.rerun()
@@ -2069,7 +2069,7 @@ def page_transformer():
         st.plotly_chart(radar_chart(res["features"]), use_container_width=True)
 
     role, conf, probs = res["pred"]
-    st.markdown("### 🎯 Prediction")
+    st.markdown("###  Prediction")
     l, r = st.columns([1, 1.4])
     with l:
         ui.metric("Predicted Role", role, "Highest semantic + feature match", ui.PRIMARY)
@@ -2094,7 +2094,7 @@ def page_assistant():
     analysis = st.session_state.get("analysis")
     resume_text = analysis["text"] if analysis else ""
     resume_source = analysis["file_name"] if analysis else ""
-    with st.expander("📄 Resume in context", expanded=not resume_text):
+    with st.expander("Resume in context", expanded=not resume_text):
         if resume_text:
             st.success(f"Using the last analysed resume: **{analysis['file_name']}**")
         up = st.file_uploader("Upload a different resume (optional)", type=SUPPORTED_TYPES, key="assist_upload")
@@ -2106,7 +2106,7 @@ def page_assistant():
         if typed.strip():
             resume_text, resume_source = typed.strip(), "Pasted resume text"
 
-    t1, t2, t3, t4 = st.tabs(["💡 Resume Insights", "🎯 Job Match", "❓ Interview Questions", "💬 Chat"])
+    t1, t2, t3, t4 = st.tabs(["Resume Insights", "Job Match", "Interview Questions", "Chat"])
 
     with t1:
         if st.button("Generate insights", type="primary", disabled=not resume_text):
@@ -2114,7 +2114,7 @@ def page_assistant():
                 st.session_state.assist_insights = resume_insights(resume_text)
                 st.session_state.assist_source = resume_source
             log("AI insights", "Generated resume insights")
-        if "assist_insights" in st.session_state:
+        if "assist_insights"in st.session_state:
             ins = st.session_state.assist_insights
             render_insights(ins)
             if ins:
@@ -2132,7 +2132,7 @@ def page_assistant():
                 st.session_state.jd_result = job_match(resume_text, jd)
                 st.session_state.jd_text = jd
             jr = st.session_state.jd_result
-            log("AI job match", f"Match score {jr.get('match_score', '—')}%" if jr else "AI unavailable")
+            log("AI job match", f"Match score {jr.get('match_score', '—')}%"if jr else "AI unavailable")
         res = st.session_state.get("jd_result", "unset")
         if res is None:
             ai_unavailable_notice()
@@ -2145,12 +2145,12 @@ def page_assistant():
                 st.write(res.get("summary", ""))
             a, b = st.columns(2)
             with a:
-                st.markdown("**✅ Matched skills**")
+                st.markdown("** Matched skills**")
                 ui.chips(res.get("matched_skills", []), "good")
             with b:
-                st.markdown("**❌ Missing skills**")
+                st.markdown("** Missing skills**")
                 ui.chips(res.get("missing_skills", []), "bad")
-            st.markdown("**🚀 Recommendations**")
+            st.markdown("** Recommendations**")
             for item in res.get("recommendations", []):
                 st.markdown(f"- {item}")
             jd_text = st.session_state.get("jd_text", "")
@@ -2173,9 +2173,9 @@ def page_assistant():
         if qs is None:
             ai_unavailable_notice()
         elif qs != "unset":
-            icons = {"Technical": "🛠️", "Project": "📁", "Behavioural": "🤝"}
+            icons = {"Technical": "", "Project": "", "Behavioural": ""}
             for i, q in enumerate(qs, 1):
-                with st.expander(f"{icons.get(q.get('type'), '❓')} Q{i}. {q.get('question', '')}"):
+                with st.expander(f"{icons.get(q.get('type'), '')} Q{i}. {q.get('question', '')}"):
                     st.markdown(f"**Type:** {q.get('type', '-')}")
                     st.markdown(f"**What to look for:** {q.get('what_to_look_for', '-')}")
             if qs:
@@ -2192,16 +2192,16 @@ def page_assistant():
             if not chat:
                 st.caption("Ask anything about this resume, hiring, or career growth.")
             for m in chat:
-                with st.chat_message(m["role"], avatar="🧑‍💼" if m["role"] == "user" else "🤖"):
-                    st.markdown(format_ai_markdown(m["content"]) if m["role"] == "assistant" else m["content"])
+                with st.chat_message(m["role"], avatar=""if m["role"] == "user"else "ML"):
+                    st.markdown(format_ai_markdown(m["content"]) if m["role"] == "assistant"else m["content"])
         prompt = st.chat_input("Ask RecruitGen...")
         if prompt:
             chat.append({"role": "user", "content": prompt})
             log("AI chat", prompt[:160])
             with box:
-                with st.chat_message("user", avatar="🧑‍💼"):
+                with st.chat_message("user", avatar=""):
                     st.markdown(prompt)
-                with st.chat_message("assistant", avatar="🤖"):
+                with st.chat_message("assistant", avatar="ML"):
                     with st.spinner("Thinking..."):
                         reply = assistant_reply(chat, resume_text)
                     reply = reply or "I'm temporarily unavailable. Please try again in a moment."
@@ -2211,11 +2211,11 @@ def page_assistant():
             c1, c2 = st.columns(2)
             with c1:
                 transcript = [{"role": m["role"], "content": format_ai_markdown(m["content"])
-                               if m["role"] == "assistant" else m["content"]} for m in chat]
+                               if m["role"] == "assistant"else m["content"]} for m in chat]
                 pdf_button("Download conversation (PDF)", "chat", signature(transcript, resume_source),
                            lambda: pdf.build_chat_pdf(transcript, prepared_by(), resume_source),
                            pdf.pdf_filename("ai chat"))
-            if c2.button("🗑️ Clear chat", use_container_width=True):
+            if c2.button("Clear chat", use_container_width=True):
                 st.session_state.chat = []
                 st.rerun()
 
@@ -2227,7 +2227,7 @@ def page_assistant():
 def admin_guard():
     if is_admin():
         return True
-    st.error("🔒 This page is available to administrators only.")
+    st.error("This page is available to administrators only.")
     log("Access denied", "Tried to open an admin-only page")
     return False
 
@@ -2236,10 +2236,10 @@ def page_history():
     if not admin_guard():
         return
     ui.hero("Screening History", "Every resume screened by every recruiter, with predictions and role-fit results.",
-            eyebrow="🛡️ Admin only · all recruiters", kind="admin")
+            eyebrow="Admin only · all recruiters", kind="admin")
     rows = auth.get_all_screenings()
     if not rows:
-        st.info("No resumes screened yet. Screenings from all users will appear here.", icon="📭")
+        st.info("No resumes screened yet. Screenings from all users will appear here.", icon="")
         return
     df = pd.DataFrame(rows)
     df["recruiter"] = df["recruiter"].fillna("Deleted user") + " (@" + df["username"].fillna("—") + ")"
@@ -2265,7 +2265,7 @@ def page_history():
     st.markdown("<br>", unsafe_allow_html=True)
     f1, f2 = st.columns([1, 2])
     who = f1.multiselect("Recruiter", sorted(df["Screened By"].unique()))
-    search = f2.text_input("🔎 Search candidates, files or roles")
+    search = f2.text_input("Search candidates, files or roles")
     view = df[df["Screened By"].isin(who)] if who else df
     if search:
         view = view[view.apply(lambda r: search.lower() in " ".join(map(str, r.values)).lower(), axis=1)]
@@ -2288,15 +2288,15 @@ def page_history():
             st.plotly_chart(bar_chart(per.to_dict(), "Screenings per recruiter", ""), use_container_width=True)
 
     a, p, b = st.columns(3)
-    a.download_button("⬇️ Export CSV", view.to_csv(index=False).encode(), "recruitgen_history.csv", "text/csv",
+    a.download_button("Download Export CSV", view.to_csv(index=False).encode(), "recruitgen_history.csv", "text/csv",
                       use_container_width=True, on_click=log, args=("History exported", f"{len(view)} rows"))
     with p:
-        filters = "; ".join(x for x in [f"Recruiter: {', '.join(who)}" if who else "",
-                                        f"Search: {search}" if search else ""] if x)
+        filters = "; ".join(x for x in [f"Recruiter: {', '.join(who)}"if who else "",
+                                        f"Search: {search}"if search else ""] if x)
         pdf_button("History report (PDF)", "history", signature(view, filters),
                    lambda: pdf.build_history_pdf(view, prepared_by(), filters),
                    pdf.pdf_filename("screening history"), lazy=True)
-    with b.popover("🗑️ Clear all history", use_container_width=True):
+    with b.popover("Clear all history", use_container_width=True):
         st.warning("This permanently deletes the screening history of **all** users.")
         if st.button("Yes, delete everything", type="primary", use_container_width=True):
             auth.clear_all_screenings()
@@ -2311,35 +2311,35 @@ def page_history():
 ONLINE_WINDOW = timedelta(minutes=10)
 TIME_FMT = "DD MMM YYYY, hh:mm:ss a"
 EVENT_STYLE = {
-    "Login": ("🔓", "Authentication", ui.SUCCESS),
-    "Logout": ("🔒", "Authentication", "#94A3B8"),
-    "Login failed": ("⛔", "Authentication", ui.DANGER),
-    "Sign up": ("🆕", "Authentication", ui.ACCENT),
-    "Session resumed": ("🔁", "Authentication", ui.ACCENT),
-    "Page view": ("🧭", "Navigation", "#64748B"),
-    "Resume analyzed": ("📄", "AI Models", ui.PRIMARY),
-    "Autoencoder run": ("🧹", "AI Models", ui.PRIMARY),
-    "CVAE role fit": ("🧬", "AI Models", ui.PRIMARY),
-    "CVAE generation": ("🧪", "AI Models", ui.PRIMARY),
-    "Transformer prediction": ("🤖", "AI Models", ui.PRIMARY),
-    "GAN generation": ("🧪", "AI Models", ui.PRIMARY),
-    "GAN augmentation": ("📦", "AI Models", ui.PRIMARY),
-    "GAN CSV exported": ("⬇️", "AI Models", ui.PRIMARY),
-    "Diffusion enhancement": ("🌫️", "AI Models", ui.PRIMARY),
-    "Bulk batch started": ("📦", "AI Models", ui.PRIMARY),
-    "Bulk batch retried": ("🔁", "AI Models", ui.PRIMARY),
-    "Bulk batch stopped": ("⏹", "AI Models", ui.PRIMARY),
-    "Bulk results exported": ("⬇️", "AI Models", ui.PRIMARY),
-    "AI insights": ("💡", "AI Assistant", ui.WARNING),
-    "AI job match": ("🎯", "AI Assistant", ui.WARNING),
-    "AI interview questions": ("❓", "AI Assistant", ui.WARNING),
-    "AI chat": ("💬", "AI Assistant", ui.WARNING),
-    "History exported": ("⬇️", "Admin", "#F59E0B"),
-    "History cleared": ("🗑️", "Admin", "#F59E0B"),
-    "Activity log cleared": ("🧾", "Admin", "#F59E0B"),
-    "Admin export": ("⬇️", "Admin", "#F59E0B"),
-    "PDF exported": ("📄", "Exports", ui.ACCENT),
-    "Access denied": ("🚫", "Security", ui.DANGER),
+    "Login": ("", "Authentication", ui.SUCCESS),
+    "Logout": ("", "Authentication", "#94A3B8"),
+    "Login failed": ("", "Authentication", ui.DANGER),
+    "Sign up": ("", "Authentication", ui.ACCENT),
+    "Session resumed": ("", "Authentication", ui.ACCENT),
+    "Page view": ("", "Navigation", "#64748B"),
+    "Resume analyzed": ("Doc", "AI Models", ui.PRIMARY),
+    "Autoencoder run": ("Clean", "AI Models", ui.PRIMARY),
+    "CVAE role fit": ("Fit", "AI Models", ui.PRIMARY),
+    "CVAE generation": ("Gen", "AI Models", ui.PRIMARY),
+    "Transformer prediction": ("ML", "AI Models", ui.PRIMARY),
+    "GAN generation": ("Gen", "AI Models", ui.PRIMARY),
+    "GAN augmentation": ("", "AI Models", ui.PRIMARY),
+    "GAN CSV exported": ("Download", "AI Models", ui.PRIMARY),
+    "Diffusion enhancement": ("Diff", "AI Models", ui.PRIMARY),
+    "Bulk batch started": ("", "AI Models", ui.PRIMARY),
+    "Bulk batch retried": ("", "AI Models", ui.PRIMARY),
+    "Bulk batch stopped": ("", "AI Models", ui.PRIMARY),
+    "Bulk results exported": ("Download", "AI Models", ui.PRIMARY),
+    "AI insights": ("", "AI Assistant", ui.WARNING),
+    "AI job match": ("", "AI Assistant", ui.WARNING),
+    "AI interview questions": ("", "AI Assistant", ui.WARNING),
+    "AI chat": ("", "AI Assistant", ui.WARNING),
+    "History exported": ("Download", "Admin", "#F59E0B"),
+    "History cleared": ("", "Admin", "#F59E0B"),
+    "Activity log cleared": ("", "Admin", "#F59E0B"),
+    "Admin export": ("Download", "Admin", "#F59E0B"),
+    "PDF exported": ("Doc", "Exports", ui.ACCENT),
+    "Access denied": ("", "Security", ui.DANGER),
 }
 ACTIVITY_COLS = ["id", "user_id", "username", "full_name", "event", "details", "session_id", "client", "created_at"]
 SESSION_COLS = ["id", "user_id", "username", "full_name", "client", "login_at", "last_seen", "logout_at"]
@@ -2355,7 +2355,7 @@ def fmt_duration(seconds):
     seconds = int(max(0, seconds))
     h, rem = divmod(seconds, 3600)
     m, s = divmod(rem, 60)
-    return f"{h}h {m:02d}m" if h else (f"{m}m {s:02d}s" if m else f"{s}s")
+    return f"{h}h {m:02d}m"if h else (f"{m}m {s:02d}s"if m else f"{s}s")
 
 
 def time_ago(ts, now):
@@ -2373,10 +2373,10 @@ def time_ago(ts, now):
 
 def session_status(row, now):
     if pd.notna(row["logout_at"]):
-        return "🔴 Logged out"
+        return "Logged out"
     if now - row["last_seen"] <= ONLINE_WINDOW:
-        return "🟢 Online"
-    return "🟠 Idle / tab closed"
+        return "Online"
+    return "Idle / tab closed"
 
 
 def load_admin_data():
@@ -2396,8 +2396,8 @@ def load_admin_data():
         sess["Status"], sess["seconds"] = pd.Series(dtype=str), pd.Series(dtype=float)
 
     users = pd.DataFrame(auth.get_users())
-    online_ids = set(sess.loc[sess["Status"] == "🟢 Online", "user_id"])
-    users["Status"] = users["id"].map(lambda i: "🟢 Online" if i in online_ids else "⚪ Offline")
+    online_ids = set(sess.loc[sess["Status"] == "Online", "user_id"])
+    users["Status"] = users["id"].map(lambda i: "Online"if i in online_ids else "Offline")
     return now, acts, sess, users
 
 
@@ -2431,7 +2431,7 @@ def sessions_view(sess):
 def users_view(users):
     return pd.DataFrame({
         "Name": users["full_name"], "Username": "@" + users["username"], "Email": users["email"],
-        "Role": users["role"].map({"admin": "🛡️ Admin"}).fillna("👤 Recruiter"), "Status": users["Status"],
+        "Role": users["role"].map({"admin": "Admin"}).fillna("Recruiter"), "Status": users["Status"],
         "Joined": pd.to_datetime(users["created_at"], errors="coerce"),
         "Last login": pd.to_datetime(users["last_login"], errors="coerce"),
         "Logins": users["logins"], "Screenings": users["screenings"], "Events": users["events"],
@@ -2455,9 +2455,9 @@ def page_admin():
         return
     ui.hero("Admin Control Center",
             "Every login, logout, session and user action across RecruitGen — monitored in one place.",
-            eyebrow="🛡️ Administrator · restricted area", kind="admin")
+            eyebrow="Administrator · restricted area", kind="admin")
     top = st.columns([5, 1])
-    if top[1].button("🔄 Refresh", use_container_width=True):
+    if top[1].button("Refresh", use_container_width=True):
         st.rerun()
 
     now, acts, sess, users = load_admin_data()
@@ -2468,7 +2468,7 @@ def page_admin():
     with m[0]:
         ui.metric("Users", len(users), f"{int((users['role'] == 'admin').sum())} admin")
     with m[1]:
-        ui.metric("Online now", int((users["Status"] == "🟢 Online").sum()), "Active in last 10 min", ui.SUCCESS)
+        ui.metric("Online now", int((users["Status"] == "Online").sum()), "Active in last 10 min", ui.SUCCESS)
     with m[2]:
         ui.metric("Logins today", int((today_acts["event"] == "Login").sum()), f"{len(sess)} sessions all time")
     with m[3]:
@@ -2481,23 +2481,23 @@ def page_admin():
 
     st.markdown("<br>", unsafe_allow_html=True)
     t_over, t_act, t_sess, t_users, t_stats, t_maint = st.tabs(
-        ["🛰️ Live Overview", "📜 Activity Log", "🔐 Login / Logout", "👥 Users", "📈 Analytics", "⚙️ Maintenance"])
+        ["Live Overview", "Activity Log", "Login / Logout", "Users", "Analytics", "Maintenance"])
 
     with t_over:
         l, r = st.columns([1.4, 1])
         with l:
-            st.markdown("#### 🕒 Latest activity")
+            st.markdown("####  Latest activity")
             render_timeline(acts, now, 15)
         with r:
-            st.markdown("#### 🟢 Who's online")
-            online = sess[sess["Status"] == "🟢 Online"]
+            st.markdown("####  Who's online")
+            online = sess[sess["Status"] == "Online"]
             if online.empty:
                 st.caption("Nobody is active right now.")
             else:
                 ui.timeline([(f"{s['full_name']} (@{s['username']})",
                               f"Since {s['login_at']:%I:%M %p} · {s['client'] or 'unknown device'}",
                               time_ago(s["last_seen"], now), ui.SUCCESS) for _, s in online.iterrows()])
-            st.markdown("#### 🔐 Recent logins & logouts")
+            st.markdown("####  Recent logins & logouts")
             render_timeline(acts[acts["event"].isin(["Login", "Logout", "Login failed", "Sign up"])], now, 8)
 
     with t_act:
@@ -2506,7 +2506,7 @@ def page_admin():
         sel_cats = f[1].multiselect("Category", sorted(acts["Category"].unique()))
         sel_events = f[2].multiselect("Event", sorted(acts["event"].unique()))
         period = f[3].selectbox("Period", ["All time", "Today", "Last 7 days", "Last 30 days"])
-        search = st.text_input("🔎 Search details, devices, names…", key="admin_act_search")
+        search = st.text_input("Search details, devices, names…", key="admin_act_search")
         view = acts
         if sel_users:
             view = view[view["username"].isin(sel_users)]
@@ -2526,14 +2526,14 @@ def page_admin():
                      column_config={"Time": st.column_config.DatetimeColumn(format=TIME_FMT),
                                     "Details": st.column_config.TextColumn(width="large")})
         e1, e2 = st.columns(2)
-        e1.download_button("⬇️ Export filtered activity (CSV)", table.to_csv(index=False).encode(),
+        e1.download_button("Download Export filtered activity (CSV)", table.to_csv(index=False).encode(),
                            "recruitgen_activity.csv", "text/csv", use_container_width=True,
                            on_click=log, args=("Admin export", f"Activity log · {len(table)} rows"))
         with e2:
             filters = "; ".join(x for x in [
-                f"Users: {', '.join(sel_users)}" if sel_users else "", f"Categories: {', '.join(sel_cats)}" if sel_cats
-                else "", f"Events: {', '.join(sel_events)}" if sel_events else "",
-                f"Period: {period}" if period != "All time" else "", f"Search: {search}" if search else ""] if x)
+                f"Users: {', '.join(sel_users)}"if sel_users else "", f"Categories: {', '.join(sel_cats)}"if sel_cats
+                else "", f"Events: {', '.join(sel_events)}"if sel_events else "",
+                f"Period: {period}"if period != "All time"else "", f"Search: {search}"if search else ""] if x)
             pdf_button("Activity log (PDF)", "admin_activity", signature(table, filters),
                        lambda: pdf.build_activity_pdf(table, prepared_by(), filters),
                        pdf.pdf_filename("activity log"), lazy=True)
@@ -2543,14 +2543,14 @@ def page_admin():
         with c[0]:
             ui.metric("Total sessions", len(sess))
         with c[1]:
-            ui.metric("Online", int((sess["Status"] == "🟢 Online").sum()), "", ui.SUCCESS)
+            ui.metric("Online", int((sess["Status"] == "Online").sum()), "", ui.SUCCESS)
         with c[2]:
             ui.metric("Logged out", int(sess["logout_at"].notna().sum()))
         with c[3]:
             ui.metric("Avg. session", fmt_duration(sess["seconds"].mean()) if len(sess) else "—")
         st.markdown("<br>", unsafe_allow_html=True)
         f = st.columns(2)
-        status_filter = f[0].multiselect("Status", ["🟢 Online", "🟠 Idle / tab closed", "🔴 Logged out"])
+        status_filter = f[0].multiselect("Status", ["Online", "Idle / tab closed", "Logged out"])
         user_filter = f[1].multiselect("User", sorted(sess["username"].dropna().unique()), key="sess_users")
         view = sess
         if status_filter:
@@ -2563,14 +2563,14 @@ def page_admin():
             "Logged out": st.column_config.DatetimeColumn(format=TIME_FMT),
             "Last activity": st.column_config.DatetimeColumn(format=TIME_FMT),
         })
-        st.caption("🟠 *Idle / tab closed* = no activity for 10+ minutes without pressing Logout.")
+        st.caption(" *Idle / tab closed* = no activity for 10+ minutes without pressing Logout.")
         e1, e2 = st.columns(2)
-        e1.download_button("⬇️ Export sessions (CSV)", table.to_csv(index=False).encode(), "recruitgen_sessions.csv",
+        e1.download_button("Download Export sessions (CSV)", table.to_csv(index=False).encode(), "recruitgen_sessions.csv",
                            "text/csv", use_container_width=True,
                            on_click=log, args=("Admin export", f"Sessions · {len(table)} rows"))
         with e2:
-            filters = "; ".join(x for x in [f"Status: {', '.join(status_filter)}" if status_filter else "",
-                                            f"Users: {', '.join(user_filter)}" if user_filter else ""] if x)
+            filters = "; ".join(x for x in [f"Status: {', '.join(status_filter)}"if status_filter else "",
+                                            f"Users: {', '.join(user_filter)}"if user_filter else ""] if x)
             pdf_button("Sessions report (PDF)", "admin_sessions", signature(table, filters),
                        lambda: pdf.build_sessions_pdf(table, prepared_by(), filters),
                        pdf.pdf_filename("login sessions"), lazy=True)
@@ -2582,12 +2582,12 @@ def page_admin():
             "Last login": st.column_config.DatetimeColumn(format=TIME_FMT),
         })
         e1, e2 = st.columns(2)
-        e1.download_button("⬇️ Export users (CSV)", table.to_csv(index=False).encode(), "recruitgen_users.csv",
+        e1.download_button("Download Export users (CSV)", table.to_csv(index=False).encode(), "recruitgen_users.csv",
                            "text/csv", use_container_width=True, on_click=log, args=("Admin export", "User list"))
         with e2:
             pdf_button("Users report (PDF)", "admin_users", signature(table),
                        lambda: pdf.build_users_pdf(table, prepared_by()), pdf.pdf_filename("users"), lazy=True)
-        st.markdown("#### 🔍 Inspect a user")
+        st.markdown("####  Inspect a user")
         labels = {f"{u['full_name']} (@{u['username']})": u["id"] for _, u in users.iterrows()}
         uid = labels[st.selectbox("User", list(labels), label_visibility="collapsed")]
         u = users[users["id"] == uid].iloc[0]
@@ -2596,9 +2596,9 @@ def page_admin():
         last_login = pd.to_datetime(u["last_login"]) if u["last_login"] else None
         c = st.columns(4)
         with c[0]:
-            ui.metric("Status", u["Status"], "Admin" if u["role"] == "admin" else "Recruiter")
+            ui.metric("Status", u["Status"], "Admin"if u["role"] == "admin"else "Recruiter")
         with c[1]:
-            ui.metric("Logins", int(u["logins"]), f"Last: {last_login:%d %b, %I:%M %p}" if last_login else "Never")
+            ui.metric("Logins", int(u["logins"]), f"Last: {last_login:%d %b, %I:%M %p}"if last_login else "Never")
         with c[2]:
             ui.metric("Time in app", fmt_duration(u_sess["seconds"].sum()) if len(u_sess) else "—", "All sessions")
         with c[3]:
@@ -2619,7 +2619,7 @@ def page_admin():
 
     with t_stats:
         if acts.empty:
-            st.info("Analytics will appear once there is some activity.", icon="📈")
+            st.info("Analytics will appear once there is some activity.", icon="")
         else:
             recent = acts[acts["created_at"] >= now - timedelta(days=14)]
             daily = recent.groupby([recent["created_at"].dt.date, "Category"]).size().unstack(fill_value=0)
@@ -2643,18 +2643,18 @@ def page_admin():
                     fig.update_layout(title="Feature usage")
                     st.plotly_chart(chart_layout(fig, 340), use_container_width=True)
             hours = acts["created_at"].dt.hour.value_counts().reindex(range(24), fill_value=0)
-            fig = go.Figure(go.Bar(x=[f"{h:02d}:00" for h in hours.index], y=hours.values, marker_color=ui.ACCENT))
+            fig = go.Figure(go.Bar(x=[f"{h:02d}:00"for h in hours.index], y=hours.values, marker_color=ui.ACCENT))
             fig.update_layout(title="Activity by hour of day", yaxis=dict(gridcolor="#1E293B"))
             st.plotly_chart(chart_layout(fig, 300), use_container_width=True)
 
     with t_maint:
-        st.markdown("#### 📄 Full admin report")
+        st.markdown("####  Full admin report")
         st.caption("Users, the latest 150 sessions and the latest 400 events in one branded PDF.")
         full_users, full_sess, full_acts = users_view(users), sessions_view(sess), activity_view(acts)
         pdf_button("Full admin report (PDF)", "admin_full", signature(full_users, full_sess, full_acts),
                    lambda: pdf.build_admin_report_pdf(full_users, full_sess, full_acts, prepared_by()),
                    pdf.pdf_filename("admin report"), lazy=True)
-        st.markdown("#### ⬇️ Full exports")
+        st.markdown("#### Download Full exports")
         c = st.columns(3)
         c[0].download_button("Activity log", activity_view(acts).to_csv(index=False).encode(), "activity_full.csv",
                              "text/csv", use_container_width=True, on_click=log, args=("Admin export", "Full activity log"))
@@ -2662,7 +2662,7 @@ def page_admin():
                              "text/csv", use_container_width=True, on_click=log, args=("Admin export", "All sessions"))
         c[2].download_button("Users", users.drop(columns=["id"]).to_csv(index=False).encode(), "users.csv",
                              "text/csv", use_container_width=True, on_click=log, args=("Admin export", "User list"))
-        st.markdown("#### 🧾 Danger zone")
+        st.markdown("####  Danger zone")
         with st.expander("Clear the activity log"):
             st.warning("Deletes every activity event. Login sessions and user accounts are kept.")
             confirm = st.checkbox("I understand this cannot be undone")
@@ -2678,17 +2678,17 @@ def page_admin():
 # ============================================================
 
 USER_PAGES = {
-    "🏠 Dashboard": page_dashboard,
-    "📄 Resume Analyzer": page_analyzer,
-    "🧹 Autoencoder": page_autoencoder,
-    "🧬 CVAE / VAE": page_cvae,
-    "🤖 Transformer V3": page_transformer,
-    "✨ AI Assistant": page_assistant,
+    "Dashboard": page_dashboard,
+    "Resume Analyzer": page_analyzer,
+    "Autoencoder": page_autoencoder,
+    "CVAE / VAE": page_cvae,
+    "Transformer V3": page_transformer,
+    "AI Assistant": page_assistant,
 }
 # Admins only monitor the platform — no AI models are loaded for them.
 ADMIN_PAGES = {
-    "🛡️ Admin Panel": page_admin,
-    "📊 History": page_history,
+    "Admin Panel": page_admin,
+    "History": page_history,
 }
 
 
@@ -2717,17 +2717,17 @@ def _render_model_status(panel):
             key = spec["key"]
             state = hub.status(key)
             if state == "loaded":
-                label = f"ready · {hub.seconds.get(key, 0):.1f}s"
+                label = "ready"
             elif state == "failed":
                 label = "failed"
             else:
-                label = f"loading… {hub.elapsed():.0f}s"
+                label = "loading…"
             ui.model_status(f"{spec['name']} · {label}", spec["files"], state)
 
 
 def watch_models(panel):
     """Runs at the very end of the script (page already drawn): refresh the sidebar status while
-    models load, then rerun once so the "all loaded" notification fires. Any click interrupts this
+    models load, then rerun once so the "all loaded"notification fires. Any click interrupts this
     loop safely and the next run picks it up again."""
     hub = model_hub()
     if not hub.busy:
@@ -2742,13 +2742,13 @@ def announce_models():
     hub = model_hub()
     if hub.all_loaded and not st.session_state.get("models_announced"):
         st.session_state.models_announced = True
-        st.toast("All models loaded successfully", icon="✅")
+        st.toast("All models loaded successfully")
     active = {spec["key"] for spec in active_specs()}
     for key, err in hub.errors.items():
         if key in active and not st.session_state.get(f"model_err_{key}"):
             st.session_state[f"model_err_{key}"] = True
             name = next(s["name"] for s in MODEL_SPECS if s["key"] == key)
-            st.toast(f"{name} failed to load: {err}", icon="❌")
+            st.toast(f"{name} failed to load: {err}")
 
 
 def sidebar(pages):
@@ -2767,7 +2767,7 @@ def sidebar(pages):
             panel = st.empty()
             _render_model_status(panel)
         st.markdown("---")
-        if st.button("🚪 Logout", use_container_width=True):
+        if st.button("Logout", use_container_width=True):
             logout()
     return page, panel
 

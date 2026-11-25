@@ -221,9 +221,8 @@ def chips(items, kind=""):
 
 
 def role_card(rank, role, score, detail=""):
-    medal = {1: "🥇", 2: "🥈", 3: "🥉"}.get(rank, f"#{rank}")
     st.markdown(
-        f"""<div class="rg-role rank-{rank}"><div class="rank">{medal} Rank {rank}</div>
+        f"""<div class="rg-role rank-{rank}"><div class="rank">Rank {rank}</div>
         <div class="name">{esc(role)}</div>
         <div class="rg-bar"><div style="width:{max(2, min(100, score)):.1f}%"></div></div>
         <div style="margin-top:8px;font-weight:700;font-size:1.3rem">{score:.1f}%</div>
@@ -264,7 +263,7 @@ def initials(name):
 
 def sidebar_brand():
     st.markdown(
-        """<div class="rg-side-brand"><div class="mark">🤖</div>
+        """<div class="rg-side-brand"><div class="mark">RG</div>
         <div><div class="name">RecruitGen</div><div class="tag">AI Recruitment &amp; Screening</div></div></div>""",
         unsafe_allow_html=True,
     )
@@ -273,12 +272,12 @@ def sidebar_brand():
 def profile_card(user, since=""):
     admin = user.get("role") == "admin"
     role = "Administrator" if admin else "Recruiter"
-    since_html = f'<span style="margin-top:3px">🕒 Signed in {esc(since)}</span>' if since else ""
+    since_html = f'<span style="margin-top:3px">Signed in {esc(since)}</span>' if since else ""
     # Raw HTML block (no markdown) so the email is not auto-linked.
     st.markdown(
         f"""<div class="rg-profile"><div class="rg-avatar{' admin' if admin else ''}">{esc(initials(user['full_name']))}</div>
 <div class="who"><b>{esc(user['full_name'])}</b><span>@{esc(user['username'])} · {esc(user['email'])}</span>
-<div class="rg-badge{' admin' if admin else ''}">{'🛡️ ' if admin else ''}{role}</div>{since_html}</div></div>""",
+<div class="rg-badge{' admin' if admin else ''}">{role}</div>{since_html}</div></div>""",
         unsafe_allow_html=True,
     )
 
@@ -423,10 +422,10 @@ LOGIN_CSS = """
 """
 
 LOGIN_FEATURES = [
-    ("🧹", "Resume denoising", "Autoencoder restores scanned and blurry resumes"),
-    ("🤖", "Role prediction", "Transformer V3 reads skills, projects and experience"),
-    ("🧬", "Role-fit ranking", "CVAE ranks the three best-fit job roles"),
-    ("✨", "AI insights & PDFs", "Interview kits, job match and branded reports"),
+    ("01", "Resume denoising", "Autoencoder restores scanned and blurry resumes"),
+    ("02", "Role prediction", "Transformer V3 reads skills, projects and experience"),
+    ("03", "Role-fit ranking", "CVAE ranks the three best-fit job roles"),
+    ("04", "AI insights & PDFs", "Interview kits, job match and branded reports"),
 ]
 LOGIN_STATS = [("3", "AI models"), ("15", "PDF reports"), ("13", "Resume formats")]
 
@@ -443,7 +442,7 @@ def login_hero():
     stats = "".join(f'<div class="rg-stat"><b>{value}</b><span>{esc(label)}</span></div>' for value, label in LOGIN_STATS)
     st.markdown(
         '<div class="rg-login-hero">'
-        '<div class="rg-brandrow"><div class="rg-mark-lg">🤖</div>'
+        '<div class="rg-brandrow"><div class="rg-mark-lg">RG</div>'
         '<div><div class="name">RecruitGen</div><div class="tag">AI Recruitment &amp; Candidate Screening</div></div></div>'
         '<div class="rg-pill"><span class="pulse"></span>AI-powered hiring platform</div>'
         '<div class="rg-headline">Hire smarter with <span>AI-driven</span> resume screening</div>'
