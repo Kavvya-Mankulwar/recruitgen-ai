@@ -586,7 +586,9 @@ def login_page():
 
 def page_dashboard():
     user = st.session_state.user
-    ui.hero(f"Welcome back, {user['full_name'].split()[0]} ",
+    full_name = (user.get("full_name") or user.get("username") or "User").strip()
+    first_name = full_name.split()[0] if full_name else "User"
+    ui.hero(f"Welcome back, {first_name} ",
             "RecruitGen combines computer vision, generative modeling and NLP into one AI-assisted recruitment pipeline.",
             eyebrow="Dashboard")
 
