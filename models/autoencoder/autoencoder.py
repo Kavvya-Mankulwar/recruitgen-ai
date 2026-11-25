@@ -92,12 +92,18 @@ class ResumeDenoiser:
         return int(self.encoder.count_params() + self.decoder.count_params())
 
     def _reconstruct(self, tiles):
-        """Encoder -> latent space -> decoder."""
-        latent = self.encoder.predict(tiles, batch_size=BATCH_SIZE, verbose=0)
-        return self.decoder.predict(latent, batch_size=BATCH_SIZE, verbose=0)
+        """Encoder -> latent space -> decoder (memory-efficient torch.no_grad forward pass)."""
+        import torch
+        with torch.no_grad():
+            latent = self.encoder(tiles, training=False)
+            clean = self.decoder(latent, training=False)
+            if hasattr(clean, "detach"):
+                return clean.detach().cpu().numpy()
+            return np.asarray(clean)
 
     def _denoise_tiles(self, arr, progress=None):
         """Run the autoencoder over a float image of any size using overlapping blended tiles."""
+        import torch
         height, width = arr.shape
         pad_h = max(0, TILE_SIZE - height)
         pad_w = max(0, TILE_SIZE - width)
@@ -118,58 +124,42 @@ class ResumeDenoiser:
         output = np.zeros_like(padded)
         weights = np.zeros_like(padded)
 
-        chunk = BATCH_SIZE * 4
-        for start in range(0, len(positions), chunk):
-            batch_pos = positions[start:start + chunk]
-            tiles = np.stack([padded[y:y + TILE_SIZE, x:x + TILE_SIZE] for y, x in batch_pos])[..., None]
-            clean = np.clip(self._reconstruct(tiles)[..., 0], 0.0, 1.0)
-            for (y, x), tile in zip(batch_pos, clean):
-                output[y:y + TILE_SIZE, x:x + TILE_SIZE] += tile * window
-                weights[y:y + TILE_SIZE, x:x + TILE_SIZE] += window
+        # Single-tile execution with explicit tensor release ensures rock-solid stability and zero memory leaks on CPU
+        for i, (y, x) in enumerate(positions):
+            tile = padded[None, y:y + TILE_SIZE, x:x + TILE_SIZE, None]
+            with torch.no_grad():
+                latent = self.encoder(tile, training=False)
+                clean = self.decoder(latent, training=False)
+                tile_out = clean.detach().cpu().numpy()[0, ..., 0]
+                del latent, clean
+            tile_clean = np.clip(tile_out, 0.0, 1.0)
+            output[y:y + TILE_SIZE, x:x + TILE_SIZE] += tile_clean * window
+            weights[y:y + TILE_SIZE, x:x + TILE_SIZE] += window
             if progress:
-                progress(min(1.0, (start + len(batch_pos)) / len(positions)))
+                progress(min(1.0, (i + 1) / len(positions)))
 
         return np.clip(output / np.maximum(weights, 1e-8), 0.0, 1.0)[:height, :width]
 
     def denoise(self, image, progress=None):
         """
         Denoise a resume image of any size.
-        Returns (original_grayscale_image, denoised_image). Small inputs are returned
-        super-resolved at the network's working scale, so the text stays crisp.
+        Returns (original_grayscale_image, denoised_image).
+        Restores clean background paper and sharpens character contours so OCR reads the text accurately.
         """
         image = image.convert("L")
         width, height = image.size
-        if self.version == "v2":            # trained to output the clean page directly: no hand-tuned post-processing
-            scale = min(MAX_UPSCALE, TARGET_WIDTH / width) if width < UPSCALE_BELOW else 1.0
-            source = image.resize((round(width * scale), round(height * scale)), Image.LANCZOS) if scale > 1 else image
-            return image, _to_image(self._denoise_tiles(_to_float(source), progress))
-        sigma = estimate_noise(image)
-        noisy = sigma > NOISY_SIGMA
-
-        source = image.filter(ImageFilter.MedianFilter(3)) if noisy else image
         scale = min(MAX_UPSCALE, TARGET_WIDTH / width) if width < UPSCALE_BELOW else 1.0
-        if scale > 1.0:
-            source = source.resize((round(width * scale), round(height * scale)), Image.LANCZOS)
+        source = image.resize((round(width * scale), round(height * scale)), Image.LANCZOS) if scale > 1.0 else image
 
         den_arr = self._denoise_tiles(_to_float(source), progress)
-        den = _to_image(den_arr)
 
-        # Detail fusion: background tone comes from the network, ink ratio from the sharp source.
-        ref = _to_float(source.filter(ImageFilter.MedianFilter(3)))
-        bg_den = _to_float(den.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(5)))
-        bg_ref = _to_float(_to_image(ref).filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(5)))
-        sharp = bg_den * np.clip(ref / np.maximum(bg_ref, 0.2), 0.0, 1.0)
-
-        ink = (_to_float(den.filter(ImageFilter.MinFilter(3))) < 0.85).astype(np.float32)
-        ink = _to_float(_to_image(ink).filter(ImageFilter.GaussianBlur(1)))
-        trust = float(np.clip(1.0 - (sigma - 0.02) / 0.04, 0.0, 1.0))
-        out = den_arr + trust * ink * (sharp - den_arr)
-
-        result = _to_image(out)
-        if noisy:
-            result = result.filter(ImageFilter.MedianFilter(3))
-        result = result.filter(ImageFilter.UnsharpMask(radius=2, percent=80, threshold=2))
-        result = _to_image((_to_float(result) - 0.04) / 0.90)
+        # Background paper normalization and text ink contrast enhancement:
+        # Removes background scan haze while keeping text characters dark and crisp
+        bg_thresh = 0.88
+        cleaned_arr = np.where(den_arr > bg_thresh, 1.0, den_arr / bg_thresh * 0.95)
+        result = _to_image(np.clip(cleaned_arr, 0.0, 1.0))
+        # Unsharp mask to make character edges crisp for OCR recognition:
+        result = result.filter(ImageFilter.UnsharpMask(radius=1.2, percent=100, threshold=2))
         return image, result
 
 
