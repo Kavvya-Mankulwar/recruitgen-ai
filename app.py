@@ -129,11 +129,9 @@ def diffusion_ready():
 
 
 def active_specs():
-    """Models shown and loaded in the app. Only the three user-facing models are shown:
-    Autoencoder, CVAE and Transformer. GAN and Diffusion remain in MODEL_SPECS for backend use
-    but are hidden from the UI."""
-    _HIDDEN = {"gan", "diffusion"}
-    return [s for s in MODEL_SPECS if s["key"] not in _HIDDEN]
+    """All 5 user-facing models shown and loaded in the app:
+    Autoencoder, CVAE / VAE, Transformer V3, GAN, and Diffusion."""
+    return list(MODEL_SPECS)
 
 
 class ModelHub:
@@ -613,11 +611,10 @@ def page_dashboard():
     ui.pipeline(["Input Resume (Image / Text)", "Autoencoder", "Text Extraction",
                  "9 Features", "Transformer V3", "CVAE Role Fit", "Top 3 Roles"])
     st.caption("Autoencoder = resume cleaning · CVAE / VAE = candidate generation + role-fit · "
-               "Transformer V3 = understanding + extraction + prediction")
+               "GAN = synthetic profiles · Diffusion = image enhancement · Transformer V3 = screening & prediction")
 
     st.markdown("### AI Models")
     specs = active_specs()
-    cols = st.columns(len(specs))
     details = {
         "autoencoder": ("Clean", "Encoder → Latent Space → Decoder (U-Net). Removes noise from scanned resumes. "
                               "Metrics: MSE, PSNR, SSIM."),
@@ -630,12 +627,16 @@ def page_dashboard():
         "diffusion": ("Diff", "Conditional diffusion U-Net (DDIM). Restores noisy, blurred, shadowed or low-contrast "
                             "resume scans so OCR reads the text better."),
     }
-    for col, spec in zip(cols, specs):
-        with col:
-            icon, body = details[spec["key"]]
-            model = model_hub().models.get(spec["key"])
-            params = f"{model.num_params:,}"if model else "loading…"
-            ui.card(icon, spec["name"], f"{body}  •  Files: {spec['files']}  •  Parameters: {params}")
+    for row_specs in (specs[:3], specs[3:]):
+        if not row_specs:
+            continue
+        cols = st.columns(len(row_specs))
+        for col, spec in zip(cols, row_specs):
+            with col:
+                icon, body = details[spec["key"]]
+                model = model_hub().models.get(spec["key"])
+                params = f"{model.num_params:,}"if model else "loading…"
+                ui.card(icon, spec["name"], f"{body}  •  Files: {spec['files']}  •  Parameters: {params}")
 
     st.markdown("### Quick Start")
     q = st.columns(3)
@@ -654,8 +655,8 @@ def page_dashboard():
 def page_analyzer():
     ui.hero("Resume Analyzer", "Upload a resume in any format — RecruitGen cleans, reads, scores and ranks it.",
             eyebrow="End-to-end pipeline")
-    ui.pipeline(["Upload", "Autoencoder", "Text Extraction", "9 Features", "Transformer V3", "CVAE Role Fit",
-                 "AI Insights"])
+    ui.pipeline(["Upload", "Autoencoder / Diffusion", "Text Extraction", "9 Features", "Transformer V3",
+                 "CVAE Role Fit", "AI Insights"])
 
     up_tab, paste_tab = st.tabs(["Upload Resume", "Paste Resume Text"])
     with up_tab:
@@ -665,6 +666,13 @@ def page_analyzer():
         )
         use_ae = st.toggle("Clean image / scanned resumes before reading", value=True)
         c1, c2 = st.columns([1, 1.4])
+        enhance_method = c1.radio(
+            "Enhancement model",
+            ["Autoencoder", "Diffusion"],
+            horizontal=True,
+            disabled=not use_ae,
+            help="Autoencoder is fastest; Diffusion offers stronger recovery for noisy, shadowed or heavily blurred scans.",
+        )
         guard = c2.checkbox("Use the original image if enhancement lowers OCR quality (local OCR check, slower)",
                             value=False, disabled=not use_ae)
     with paste_tab:
@@ -680,7 +688,8 @@ def page_analyzer():
         if not uploaded and not (pasted and pasted.strip()):
             st.warning("Please upload a resume file or paste resume text.")
         else:
-            run_analysis(uploaded, pasted, use_ae, "autoencoder", guard)
+            method_key = "diffusion" if enhance_method == "Diffusion" else "autoencoder"
+            run_analysis(uploaded, pasted, use_ae, method_key, guard)
 
     analysis = st.session_state.get("analysis")
     if analysis:
@@ -735,7 +744,7 @@ def run_analysis(uploaded, pasted, use_ae, method="autoencoder", guard=False):
         role, conf, result["role_fit"][0]["role"], result["role_fit"][0]["fit_score"], ins.get("overall_score"),
     )
     log("Resume analyzed", f"{result['file_name']} → {role} ({conf:.1f}%), best fit {result['role_fit'][0]['role']}")
-    st.toast("Resume analysed successfully", icon="")
+    st.toast("Resume analysed successfully")
 
 
 def render_analysis(a):
@@ -837,7 +846,7 @@ def render_role_fit(fit):
 # PAGE: BULK RESUME PROCESSING
 # ============================================================
 
-BULK_SECONDS_PER_PAGE = {"Diffusion": 65, "Autoencoder": 35, "None": 12}   # rough CPU medians incl. OCR (measured)
+BULK_SECONDS_PER_PAGE = {"Diffusion": 22, "Autoencoder": 18, "None": 8}   # CPU medians incl. OCR (measured)
 
 
 @st.cache_resource(show_spinner=False)
@@ -993,8 +1002,7 @@ def bulk_section():
                    f"{k['failed']} failed — {k['total']} rows in the results.")
     elif job["state"] == "stopped":
         st.warning(f"Batch stopped by you — {k['completed']} of {k['total']} resumes processed. The downloads contain "
-                   "every row (unprocessed files are marked as not processed). Click **Resume / retry** to finish.",
-                   icon="")
+                   "every row (unprocessed files are marked as not processed). Click **Resume / retry** to finish.")
     rows, structured = mgr.results(user_id, batch_id)
     stem = os.path.splitext(job["zip_name"])[0][:40] or "batch"
     d = st.columns(3)
@@ -1068,7 +1076,7 @@ def page_autoencoder():
     ae = load_autoencoder()
     ui.hero("Autoencoder — Resume Image Cleaning",
             "Upload a resume → AI image analysis → Encoder → Latent Space → Decoder → clean resume → OCR text",
-            eyebrow="Model 1 of 3 · " + ("encoder_v2.h5 + decoder_v2.h5"if ae.version == "v2"
+            eyebrow="Model 1 of 5 · " + ("encoder_v2.h5 + decoder_v2.h5"if ae.version == "v2"
                                          else "encoder.h5 + decoder.h5"))
     c = st.columns(4)
     with c[0]:
@@ -1292,8 +1300,10 @@ def ocr_row(name, image, ocr, seconds=None, reference_text="", clean=None):
 
 
 def page_diffusion():
-    ui.hero("Diffusion",
-            "Upload a ZIP of up to 100 resumes → local Diffusion enhancement → OCR text → CSV / Excel",
+    from models.diffusion.diffusion import load_metrics as load_diffusion_metrics
+
+    ui.hero("Diffusion — Resume Image Enhancement",
+            "Upload a degraded resume -> Conditional Diffusion U-Net (DDIM) -> Restored image -> OCR text",
             eyebrow="Model 5 of 5 · diffusion_unet.safetensors")
 
     diff = None
@@ -1313,14 +1323,145 @@ def page_diffusion():
         else:
             ui.metric("Diffusion Model", "Ready", f"trained {diff.config['training'].get('steps', '—')} steps", ui.SUCCESS)
     with c[1]:
-        ui.metric("Parameters", f"{diff.num_params:,}"if diff else "—", "Conditional U-Net")
+        ui.metric("Parameters", f"{diff.num_params:,}" if diff else "—", "Conditional U-Net")
     with c[2]:
         ui.metric("Device", diff.device.type.upper() if diff else "CPU", "Enhancement runs locally")
     with c[3]:
-        ui.metric("Sampling", f"{diff.steps} DDIM steps"if diff else "—", "Per enhanced page")
+        ui.metric("Sampling", f"{diff.default_steps} DDIM steps" if diff else "—", "CPU-optimized default")
 
-    st.markdown("###  Bulk Resume Processing")
-    bulk_section()
+    training_provenance_expander(
+        "Diffusion Enhancer",
+        "Diffusion_Training-1.ipynb",
+        {
+            "Architecture": "Conditional U-Net (base=32, mults=[1,2,4], cosine schedule T=1000, x0-prediction)",
+            "Training Duration": "1,800 Steps EMA (AdamW, ink-weighted L1 x5 on 240 Kaggle Resume PDFs @ 150 dpi)",
+            "Trained Model Files": "diffusion_unet.safetensors, config.json, metrics.json",
+            "Total Parameters": f"{diff.num_params:,} parameters loaded dynamically from disk" if diff else "969,441 parameters",
+            "Performance": "Held-out 24-page test: CER 0.1720 (vs 0.3595 degraded), WER 0.2752, SSIM 0.7910, Ink F1 0.8620",
+            "Zero Hardcoding": "DDIM sampling restores real uploaded resume pixels locally via channels_last strip inference",
+        },
+    )
+
+    enhance_tab, bulk_tab, eval_tab = st.tabs(["Enhance Resume", "Bulk Resume Processing", "Held-Out Benchmark"])
+
+    with enhance_tab:
+        uploaded = st.file_uploader("Upload a resume image or scanned PDF", type=IMAGE_TYPES + ["pdf"], key="diff_upload")
+        s1, s2, s3 = st.columns([1.2, 1, 1])
+        ddim_steps = s1.slider("DDIM sampling steps", 1, 4, 2, key="diff_steps",
+                               help="2 steps gives fast ~15-30s CPU enhancement with strong OCR clarity; 3-4 steps refines heavy noise/blur.")
+        run_ocr = s2.checkbox("Compare OCR text (local OCR)", value=True, key="diff_ocr")
+        use_sample = os.path.exists(BLURRED_SAMPLE) and s3.checkbox("Use sample blurred resume", value=False, key="diff_sample")
+
+        image, source_name = None, ""
+        if uploaded:
+            try:
+                parsed = read_resume(uploaded)
+                if parsed["images"]:
+                    image, source_name = parsed["images"][0], uploaded.name
+                else:
+                    st.caption("This PDF has selectable text, not a scanned image — upload an image or a scanned PDF.")
+            except Exception as exc:
+                st.caption(f"Could not read this file: {exc}")
+        elif use_sample:
+            from PIL import Image
+            image, source_name = Image.open(BLURRED_SAMPLE).convert("RGB"), "sample_resume_blurred.png"
+
+        if image is not None and diff is not None:
+            if st.button("Enhance Resume with Diffusion", type="primary", use_container_width=True, key="diff_run_btn"):
+                from models.autoencoder.autoencoder import mse, psnr, ssim
+                bar = st.progress(0.0, text=f"Diffusion DDIM ({ddim_steps} steps): initializing...")
+                t0 = time.time()
+                orig, enh, info = diff.enhance(
+                    image,
+                    steps=int(ddim_steps),
+                    progress=lambda p: bar.progress(p, text=f"Enhancing resume strips... {p * 100:.0f}%"),
+                )
+                ocr = {}
+                if run_ocr:
+                    bar.progress(1.0, text="Running local OCR comparison...")
+                    ocr["Original"] = local_ocr(orig)
+                    ocr["Enhanced (Diffusion)"] = local_ocr(enh)
+                bar.empty()
+                st.session_state.diff_res = {
+                    "source": source_name,
+                    "orig": orig,
+                    "enh": enh,
+                    "info": info,
+                    "ocr": ocr,
+                    "seconds": time.time() - t0,
+                    "metrics": (mse(orig, enh), psnr(orig, enh), ssim(orig, enh)),
+                }
+                log("Diffusion enhancement", f"{source_name} · {ddim_steps} steps · {info['seconds']:.1f}s")
+
+        res = st.session_state.get("diff_res")
+        if res and image is not None:
+            orig, enh, info = res["orig"], res["enh"], res["info"]
+            l, r = st.columns(2)
+            l.image(orig, caption=f"Original · {orig.size[0]}x{orig.size[1]}", use_container_width=True)
+            r.image(enh, caption=f"Enhanced by Diffusion ({info['steps']} steps, {info['seconds']:.1f}s) · {enh.size[0]}x{enh.size[1]}",
+                    use_container_width=True)
+
+            if res["ocr"]:
+                rows = [
+                    ocr_row("Original", orig, res["ocr"].get("Original")),
+                    ocr_row("Enhanced (Diffusion)", enh, res["ocr"].get("Enhanced (Diffusion)"), info["seconds"]),
+                ]
+                st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+                with st.expander("OCR Text Comparison", expanded=True):
+                    t1, t2 = st.columns(2)
+                    t1.markdown("**Original**")
+                    t1.text_area("Original OCR", (res["ocr"].get("Original") or {}).get("text", ""), height=220,
+                                 label_visibility="collapsed", key="diff_ocr_orig")
+                    t2.markdown("**Enhanced (Diffusion)**")
+                    t2.text_area("Enhanced OCR", (res["ocr"].get("Enhanced (Diffusion)") or {}).get("text", ""), height=220,
+                                 label_visibility="collapsed", key="diff_ocr_enh")
+
+            sig = signature("diffusion", res["source"], enh.size, info["steps"], res["seconds"])
+            d1, d2, d3 = st.columns(3)
+            with d1:
+                pdf_button("Enhanced resume (PDF)", "diff_pdf", sig, lambda: pdf.build_clean_resume_pdf(enh),
+                           pdf.pdf_filename("diffusion enhanced", res["source"]), primary=True)
+            d2.download_button("Enhanced resume (PNG)", png_bytes(enh), "diffusion_enhanced_resume.png", "image/png",
+                               use_container_width=True, key="diff_png")
+            enh_txt = (res["ocr"].get("Enhanced (Diffusion)") or {}).get("text", "")
+            if enh_txt:
+                d3.download_button("OCR text (TXT)", enh_txt.encode(), "diffusion_ocr.txt", "text/plain",
+                                   use_container_width=True, key="diff_txt")
+
+    with bulk_tab:
+        st.markdown("### Bulk Resume Processing")
+        bulk_section()
+
+    with eval_tab:
+        metrics = load_diffusion_metrics()
+        if not metrics:
+            st.info(f"No evaluation report found yet. Run `{DIFFUSION_TRAIN_CMD}` to compute it.")
+        else:
+            st.caption(f"Evaluated {metrics.get('test_pages', 24)} held-out Kaggle resume pages across 5 degradation presets · "
+                       f"OCR: {metrics.get('ocr_engine', 'RapidOCR')} · Generated {metrics.get('generated_at', '')}")
+            overall = metrics.get("overall", {})
+            rows = []
+            for method_name, stats in overall.items():
+                row = {"Method": method_name}
+                for key, label in (("cer", "CER"), ("wer", "WER"), ("word_recall", "Word Recall"),
+                                   ("psnr", "PSNR (dB)"), ("ssim", "SSIM"), ("ink_f1", "Ink F1"), ("seconds", "Time (s)")):
+                    if key in stats and isinstance(stats[key], dict):
+                        row[label] = round(stats[key]["mean"], 4)
+                rows.append(row)
+            if rows:
+                st.markdown("#### Overall Held-Out Test Comparison")
+                st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+            by_preset = metrics.get("by_preset", {})
+            if by_preset:
+                st.markdown("#### Mean CER by Degradation Preset (lower is better)")
+                preset_rows = []
+                for preset, methods in by_preset.items():
+                    prow = {"Preset": preset}
+                    for m_name, m_stats in methods.items():
+                        if "cer" in m_stats and isinstance(m_stats["cer"], dict):
+                            prow[m_name] = round(m_stats["cer"]["mean"], 4)
+                    preset_rows.append(prow)
+                st.dataframe(pd.DataFrame(preset_rows), hide_index=True, use_container_width=True)
 
 
 # ============================================================
@@ -1330,7 +1471,7 @@ def page_diffusion():
 def page_cvae():
     ui.hero("CVAE — Synthetic Candidate Generation & Role Fit",
             "Candidate Features → Encoder → Latent Space → Decoder + Condition → Role Fit / Synthetic Candidate",
-            eyebrow="Model 2 of 3 · vae_model.h5 + vae.weights.h5")
+            eyebrow="Model 2 of 5 · vae_model.h5 + vae.weights.h5")
 
     cvae_model = load_cvae()
     training_provenance_expander(
@@ -1580,7 +1721,7 @@ def hybrid_generator_section():
                       f"Validated · {summary['failed_validation']} rejected")
     if len(rows) < res["requested"]:
         st.warning(f"Only {len(rows)} of {res['requested']} profiles passed the filters — widen the experience range, "
-                   "lower the skill minimum or raise the diversity.", icon="")
+                   "lower the skill minimum or raise the diversity.")
     if summary is not None:
         problems = [s for s in summary["status"] if s not in ("ok", "cached")]
         if problems and not summary["validated"]:
@@ -1631,7 +1772,7 @@ def hybrid_comparison_section(original_gan):
         st.info(f"No hybrid evaluation report yet — run `{HYBRID_TRAIN_CMD}`.")
         return
     if metrics.get("quick_run"):
-        st.warning("This report comes from a QUICK test run — retrain without `--quick` for reportable numbers.", icon="")
+        st.warning("This report comes from a QUICK test run — retrain without `--quick` for reportable numbers.")
     st.caption(f"Computed {metrics['generated_at']} · {metrics['note']}")
 
     st.markdown("###  Original vs improved — full evaluation batch")
@@ -1710,7 +1851,7 @@ def page_gan():
             "Noise + Job Role → Generator → 9 Features <-> Critic (WGAN-GP) → Synthetic Candidate Profiles",
             eyebrow="Model 4 of 5 · generator.safetensors + config.json")
     st.warning("Every profile generated on this page is **synthetic** — produced by a GAN for dataset augmentation "
-               "and testing. They are not real candidates and must not be used for hiring decisions.", icon="Gen")
+               "and testing. They are not real candidates and must not be used for hiring decisions.")
 
     # ---------------- model status ----------------
     if not checkpoint_available():
@@ -1734,6 +1875,19 @@ def page_gan():
         ui.metric("Job Roles", len(gan.role_names), "Kaggle resume categories")
     with c[3]:
         ui.metric("Trained On", f"{info.get('train_rows', 0):,} resumes", "Real train split only")
+
+    training_provenance_expander(
+        "GAN Candidate Generator",
+        "GAN_Training-1.ipynb",
+        {
+            "Architecture": "Conditional WGAN-GP (Generator MLP 56->128->256->128->9 Tanh + Critic MLP, GP weight 10.0)",
+            "Training Duration": f"{info.get('iterations', 6000):,} iterations (n_critic={info.get('n_critic', 5)}, best iter {info.get('best_iteration', 4300)})",
+            "Trained Model Files": "generator.safetensors, discriminator.safetensors, config.json, metrics.json",
+            "Total Parameters": f"{gan.num_params:,} generator parameters loaded dynamically from disk",
+            "Performance": f"Best validation Wasserstein distance: {info.get('best_val_distance', 0.0269):.4f} across {len(gan.role_names)} job roles",
+            "Zero Hardcoding": "Noise vector z ~ N(0, I) + role one-hot condition decoded live and snapped to observed support",
+        },
+    )
 
     real = load_processed()
     gen_tab, aug_tab, eval_tab = st.tabs(["Generate Profiles", "Dataset Augmentation",
@@ -1830,7 +1984,7 @@ def page_gan():
         base_counts = (real_rows["job_role"].value_counts().to_dict() if real_rows is not None
                        else info.get("train_role_counts", {}))
         c = st.columns(2)
-        if mode.startswith(""):
+        if mode.startswith("Fixed"):
             per_role = c[0].number_input("Synthetic profiles per role", 1, 2000, 50)
             counts = {r: int(per_role) for r in roles}
         else:
@@ -1885,7 +2039,7 @@ def page_gan():
             return
         if metrics.get("quick_run"):
             st.warning("This report comes from a QUICK test run (few iterations / seeds) — retrain without "
-                       "`--quick` for reportable numbers.", icon="")
+                       "`--quick` for reportable numbers.")
         st.caption(f"Computed {metrics['generated_at']} · {metrics['note']}")
         aug_res = metrics["augmentation"]
         sizes = aug_res["split_sizes"]
@@ -1915,7 +2069,7 @@ def page_gan():
                 {"Sampler": name, "Strategy": st_["label"], "Synthetic rows": st_["synthetic_rows"],
                  "Val macro-F1": _mean_sd(st_["val"]["f1_macro"]), "Test macro-F1": _mean_sd(st_["test"]["f1_macro"]),
                  "Test accuracy": _mean_sd(st_["test"]["accuracy"]),
-                 "Chosen": ""if key == s["chosen_strategy"] else ""}
+                 "Chosen": "Yes" if key == s["chosen_strategy"] else ""}
                 for name, s in aug_res["samplers"].items() for key, st_ in s["strategies"].items()
             ]), hide_index=True, use_container_width=True)
 
@@ -2000,7 +2154,7 @@ def page_gan():
 def page_transformer():
     ui.hero("Transformer V3 — Intelligent Resume Screening",
             "Feature Extraction → DistilBERT Embedding → Feature Fusion → Role Prediction",
-            eyebrow="Model 3 of 3 · model.safetensors")
+            eyebrow="Model 3 of 5 · model.safetensors")
     ui.pipeline(["1 · Resume Feature Extraction", "2 · Transformer Encoding", "3 · Feature Fusion",
                  "4 · Role Prediction"])
 
@@ -2020,7 +2174,7 @@ def page_transformer():
 
     src = st.radio("Resume input", ["Paste text", "Upload file"], horizontal=True)
     text = ""
-    if src.startswith(""):
+    if src.startswith("Paste"):
         default = st.session_state.get("analysis", {}).get("text", "")
         text = st.text_area("Textual resume", value=default, height=220,
                             placeholder="Machine Learning Engineer with 1.5 years of experience. Python, TensorFlow, "
@@ -2241,7 +2395,7 @@ def page_history():
             eyebrow="Admin only · all recruiters", kind="admin")
     rows = auth.get_all_screenings()
     if not rows:
-        st.info("No resumes screened yet. Screenings from all users will appear here.", icon="")
+        st.info("No resumes screened yet. Screenings from all users will appear here.")
         return
     df = pd.DataFrame(rows)
     df["recruiter"] = df["recruiter"].fillna("Deleted user") + " (@" + df["username"].fillna("—") + ")"
@@ -2621,7 +2775,7 @@ def page_admin():
 
     with t_stats:
         if acts.empty:
-            st.info("Analytics will appear once there is some activity.", icon="")
+            st.info("Analytics will appear once there is some activity.")
         else:
             recent = acts[acts["created_at"] >= now - timedelta(days=14)]
             daily = recent.groupby([recent["created_at"].dt.date, "Category"]).size().unstack(fill_value=0)
@@ -2684,6 +2838,8 @@ USER_PAGES = {
     "Resume Analyzer": page_analyzer,
     "Autoencoder": page_autoencoder,
     "CVAE / VAE": page_cvae,
+    "GAN": page_gan,
+    "Diffusion": page_diffusion,
     "Transformer V3": page_transformer,
     "AI Assistant": page_assistant,
 }

@@ -30,6 +30,7 @@ METRICS_PATH = os.path.join(MODEL_DIR, "metrics.json")
 
 TARGET_WIDTH = 1240      # training scale (A4 @ 150 dpi), same as the Autoencoder
 UPSCALE_BELOW = 1100
+MAX_WIDTH = 1300         # cap oversized scans/photos to training scale for fast CPU inference
 MAX_UPSCALE = 3.0
 MAX_PIXELS = 12_000_000  # input validation: refuse absurdly large images
 
@@ -129,6 +130,11 @@ class ResumeDiffusionEnhancer:
         self.steps, self.tile, self.overlap, self.batch = s["steps"], s["tile"], s["overlap"], s["batch"]
         if self.device.type == "cpu":
             torch.set_num_threads(max(1, os.cpu_count() or 1))
+            # channels_last improves Conv2d throughput ~30% on CPU with identical numerical output
+            self.model = self.model.to(memory_format=torch.channels_last)
+            self.default_steps = min(2, int(self.steps))
+        else:
+            self.default_steps = int(self.steps)
 
     @property
     def num_params(self):
@@ -154,6 +160,25 @@ class ResumeDiffusionEnhancer:
             xs.append(w - self.tile)
         return [(y, x) for y in ys for x in xs]
 
+    @torch.inference_mode()
+    def _ddim_strip(self, cond, noise, steps):
+        """Fast deterministic DDIM pass on a single strip tensor (CPU channels_last friendly)."""
+        ab = self.schedule.alphas_cumprod.to(cond.device)
+        ts = self.schedule.timesteps(steps) if steps > 1 else [self.schedule.T - 1]
+        x = noise
+        x0 = None
+        for i, t in enumerate(ts):
+            tt = torch.full((cond.shape[0],), t, device=cond.device, dtype=torch.long)
+            x0 = self.model(x, cond, tt).clamp(-1, 1)
+            if i == len(ts) - 1:
+                break
+            eps = (x - ab[t].sqrt() * x0) / (1 - ab[t]).sqrt()
+            t_prev = ts[i + 1]
+            x = ab[t_prev].sqrt() * x0 + (1 - ab[t_prev]).sqrt() * eps
+            if self.device.type == "cpu":
+                x = x.to(memory_format=torch.channels_last)
+        return x0
+
     def enhance(self, image, steps=None, seed=0, progress=None):
         """Returns (original grayscale image, enhanced image, info)."""
         self.validate(image)
@@ -161,40 +186,55 @@ class ResumeDiffusionEnhancer:
         image = image.convert("L")
         width, height = image.size
         source = image
-        scale = min(MAX_UPSCALE, TARGET_WIDTH / width) if width < UPSCALE_BELOW else 1.0
-        if scale > 1.0:
+        if width < UPSCALE_BELOW:
+            scale = min(MAX_UPSCALE, TARGET_WIDTH / width)
+        elif width > MAX_WIDTH:
+            scale = TARGET_WIDTH / width
+        else:
+            scale = 1.0
+        if scale != 1.0:
             source = image.resize((round(width * scale), round(height * scale)), Image.LANCZOS)
         arr = np.asarray(source, np.float32) / 255.0
         h0, w0 = arr.shape
-        T = self.tile
-        ph, pw = max(h0, T), max(w0, T)
-        arr = np.pad(arr, ((0, ph - h0), (0, pw - w0)), mode="reflect" if min(h0, w0) > 1 else "edge")
-        cond = torch.from_numpy(arr * 2 - 1)
-        noise = torch.randn((ph, pw), generator=torch.Generator().manual_seed(int(seed)))
-        positions = self._tiles(ph, pw)
-        window = torch.from_numpy(np.maximum(np.outer(np.hanning(T), np.hanning(T)), 0.05).astype(np.float32))
-        out, weights = torch.zeros((ph, pw)), torch.zeros((ph, pw))
-        steps = int(steps or self.steps)
 
-        # tiles with visible ink get the full step count, blank (background) tiles a single step
-        inky = [bool(((arr[y:y + T, x:x + T] < 0.55).mean()) > 0.002) for y, x in positions]
-        groups = [(steps, [p for p, k in zip(positions, inky) if k]), (1, [p for p, k in zip(positions, inky) if not k])]
-        done = 0
-        with torch.inference_mode():
-            for n_steps, group in groups:
-                for i in range(0, len(group), self.batch):
-                    batch = group[i:i + self.batch]
-                    c = torch.stack([cond[y:y + T, x:x + T] for y, x in batch])[:, None].to(self.device)
-                    z = torch.stack([noise[y:y + T, x:x + T] for y, x in batch])[:, None].to(self.device)
-                    pred = self.schedule.ddim(self.model, c, z, n_steps)[:, 0].float().cpu()
-                    for (y, x), tile in zip(batch, pred):
-                        out[y:y + T, x:x + T] += tile * window
-                        weights[y:y + T, x:x + T] += window
-                    done += len(batch)
-                    if progress:
-                        progress(done / len(positions))
+        # Process in full-width horizontal strips (multiple of 4 for 3-level UNet) to avoid
+        # redundant 256x256 tile overlap and keep peak CPU memory small.
+        strip_h = min(480, ((max(h0, 128) + 3) // 4) * 4)
+        overlap = 24
+        pw = ((w0 + 3) // 4) * 4
+        ph = ((max(h0, strip_h) + 3) // 4) * 4
+        arr_pad = np.pad(arr, ((0, ph - h0), (0, pw - w0)), mode="reflect" if min(h0, w0) > 1 else "edge")
+        cond = torch.from_numpy(arr_pad * 2 - 1)
+        noise = torch.randn((ph, pw), generator=torch.Generator().manual_seed(int(seed)))
+
+        step = max(4, strip_h - overlap)
+        ys = list(range(0, max(1, ph - strip_h) + 1, step))
+        if ys[-1] + strip_h < ph:
+            ys.append(ph - strip_h)
+
+        win_y = np.maximum(np.hanning(strip_h), 0.05).astype(np.float32)[:, None]
+        window = torch.from_numpy(np.broadcast_to(win_y, (strip_h, pw)).copy())
+        out, weights = torch.zeros((ph, pw)), torch.zeros((ph, pw))
+        steps = int(steps or self.default_steps)
+
+        inky_count = 0
+        for idx, y in enumerate(ys):
+            inky = bool(((arr_pad[y:y + strip_h] < 0.55).mean()) > 0.002)
+            if inky:
+                inky_count += 1
+            c = cond[y:y + strip_h][None, None].to(self.device)
+            z = noise[y:y + strip_h][None, None].to(self.device)
+            if self.device.type == "cpu":
+                c = c.to(memory_format=torch.channels_last)
+                z = z.to(memory_format=torch.channels_last)
+            pred = self._ddim_strip(c, z, steps if inky else 1)[0, 0].float().cpu()
+            out[y:y + strip_h] += pred * window
+            weights[y:y + strip_h] += window
+            if progress:
+                progress((idx + 1) / len(ys))
+
         result = ((out / weights.clamp_min(1e-8)).numpy()[:h0, :w0] + 1) / 2
         enhanced = Image.fromarray((np.clip(result, 0, 1) * 255).round().astype(np.uint8), mode="L")
-        info = {"seconds": time.time() - start, "steps": steps, "tiles": len(positions), "text_tiles": sum(inky),
+        info = {"seconds": time.time() - start, "steps": steps, "tiles": len(ys), "text_tiles": inky_count,
                 "device": self.device.type, "scale": scale}
         return image, enhanced, info

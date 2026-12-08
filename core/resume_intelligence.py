@@ -484,7 +484,7 @@ def local_image_diagnosis(image):
                               ("uneven lighting", lighting > 0.15)) if hit]
     level = min(4, len(found) + (noise > 0.05) + (sharpness < 0.001))
     return {"degradations": found, "severity": SEVERITIES[level], "text_legible": level < 4,
-            "recommended_method": "diffusion" if found else "none", "recommended_steps": 4 + 2 * (level >= 3),
+            "recommended_method": "diffusion" if found else "none", "recommended_steps": 2 + (level >= 3),
             "notes": f"noise σ {noise:.3f} · sharpness {sharpness:.4f} · contrast {contrast:.2f} · lighting spread "
                      f"{lighting:.2f}", "source": "local analysis"}
 
