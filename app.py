@@ -2933,7 +2933,6 @@ def sidebar(pages):
 def main():
     if not st.session_state.get("user"):
         login_page()
-        model_hub().warm_up(delay=1.5)  # load models while the user types, after the page is on screen
         return
     user = st.session_state.user
     user.setdefault("role", "user")

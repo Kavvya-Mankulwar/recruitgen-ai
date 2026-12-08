@@ -422,12 +422,12 @@ LOGIN_CSS = """
 """
 
 LOGIN_FEATURES = [
-    ("01", "Resume denoising", "Autoencoder restores scanned and blurry resumes"),
+    ("01", "Resume denoising", "Autoencoder & Diffusion restore scanned and blurry resumes"),
     ("02", "Role prediction", "Transformer V3 reads skills, projects and experience"),
-    ("03", "Role-fit ranking", "CVAE ranks the three best-fit job roles"),
+    ("03", "Role-fit ranking", "CVAE & GAN rank role fit and generate synthetic profiles"),
     ("04", "AI insights & PDFs", "Interview kits, job match and branded reports"),
 ]
-LOGIN_STATS = [("3", "AI models"), ("15", "PDF reports"), ("13", "Resume formats")]
+LOGIN_STATS = [("5", "AI models"), ("15", "PDF reports"), ("13", "Resume formats")]
 
 
 def login_styles():
@@ -446,7 +446,7 @@ def login_hero():
         '<div><div class="name">RecruitGen</div><div class="tag">AI Recruitment &amp; Candidate Screening</div></div></div>'
         '<div class="rg-pill"><span class="pulse"></span>AI-powered hiring platform</div>'
         '<div class="rg-headline">Hire smarter with <span>AI-driven</span> resume screening</div>'
-        '<div class="rg-lead">Clean, read, score and rank any resume in seconds — three deep-learning models and an '
+        '<div class="rg-lead">Clean, read, score and rank any resume in seconds — five deep-learning models and an '
         'AI assistant working together.</div>'
         f'<div class="rg-feats">{feats}</div><div class="rg-stats">{stats}</div></div>',
         unsafe_allow_html=True,
